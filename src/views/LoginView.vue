@@ -1,0 +1,358 @@
+<template>
+  <div class="login-container">
+    <!-- 배경 장식 -->
+    <div class="bg-orb bg-orb--1"></div>
+    <div class="bg-orb bg-orb--2"></div>
+    <div class="bg-orb bg-orb--3"></div>
+    <div class="grid-overlay"></div>
+
+    <div class="login-box">
+      <!-- 박스 테두리 글로우 -->
+      <div class="box-glow"></div>
+
+      <!-- 로고 -->
+      <div class="logo-wrap">
+        <span class="logo-icon">⚡</span>
+        <h1 class="logo-text">GamerSpace</h1>
+      </div>
+      <p class="subtitle">게이머들의 2D 소통 공간</p>
+
+      <!-- 탭 -->
+      <div class="tabs">
+        <button :class="{ active: mode === 'login' }" @click="mode = 'login'">로그인</button>
+        <button :class="{ active: mode === 'register' }" @click="mode = 'register'">회원가입</button>
+        <div class="tab-slider" :class="{ right: mode === 'register' }"></div>
+      </div>
+
+      <!-- 폼 -->
+      <form @submit.prevent="submit">
+        <template v-if="mode === 'register'">
+          <div class="input-wrap">
+            <span class="input-icon">👤</span>
+            <input v-model="form.username" type="text" placeholder="아이디" required />
+          </div>
+          <div class="input-wrap">
+            <span class="input-icon">✏️</span>
+            <input v-model="form.nickname" type="text" placeholder="닉네임" required />
+          </div>
+        </template>
+        <div class="input-wrap">
+          <span class="input-icon">📧</span>
+          <input v-model="form.email" type="email" placeholder="이메일" required />
+        </div>
+        <div class="input-wrap">
+          <span class="input-icon">🔒</span>
+          <input v-model="form.password" type="password" placeholder="비밀번호" required />
+        </div>
+
+        <p v-if="success" class="msg success">✅ {{ success }}</p>
+        <p v-if="error" class="msg error">⚠️ {{ error }}</p>
+
+        <button type="submit" class="submit-btn" :disabled="loading">
+          <span v-if="loading" class="loading-dots">처리 중<span>.</span><span>.</span><span>.</span></span>
+          <span v-else>{{ mode === 'login' ? '로그인' : '회원가입' }}</span>
+        </button>
+      </form>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { ref, reactive } from 'vue'
+import { useRouter } from 'vue-router'
+import { useUserStore } from '@/stores/userStore'
+
+const router = useRouter()
+const userStore = useUserStore()
+
+const mode = ref('login')
+const loading = ref(false)
+const error = ref('')
+const success = ref('')
+const form = reactive({ username: '', email: '', password: '', nickname: '' })
+
+async function submit() {
+  loading.value = true
+  error.value = ''
+  success.value = ''
+  try {
+    if (mode.value === 'login') {
+      await userStore.login(form.email, form.password)
+      router.push('/lobby')
+    } else {
+      await userStore.register(form.username, form.email, form.password, form.nickname)
+      userStore.logout()
+      success.value = '회원가입 완료! 로그인해주세요.'
+      mode.value = 'login'
+      form.username = ''
+      form.nickname = ''
+      form.password = ''
+    }
+  } catch (e) {
+    error.value = e.response?.data?.message || '오류가 발생했습니다.'
+  } finally {
+    loading.value = false
+  }
+}
+</script>
+
+<style scoped>
+/* ── 배경 ── */
+.login-container {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100vh;
+  background: #0d0d1a;
+  overflow: hidden;
+}
+
+/* 배경 글로우 오브 */
+.bg-orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(80px);
+  opacity: 0.35;
+  animation: float 8s ease-in-out infinite;
+}
+.bg-orb--1 {
+  width: 400px; height: 400px;
+  background: #7c3aed;
+  top: -100px; left: -100px;
+  animation-delay: 0s;
+}
+.bg-orb--2 {
+  width: 350px; height: 350px;
+  background: #06b6d4;
+  bottom: -80px; right: -80px;
+  animation-delay: -3s;
+}
+.bg-orb--3 {
+  width: 280px; height: 280px;
+  background: #ec4899;
+  bottom: 20%; left: 10%;
+  animation-delay: -5s;
+}
+@keyframes float {
+  0%, 100% { transform: translateY(0px) scale(1); }
+  50%       { transform: translateY(-20px) scale(1.05); }
+}
+
+/* 격자 오버레이 */
+.grid-overlay {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+/* ── 카드 박스 ── */
+.login-box {
+  position: relative;
+  background: rgba(255, 255, 255, 0.04);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 20px;
+  padding: 44px 40px;
+  width: 380px;
+  color: #fff;
+  z-index: 1;
+  box-shadow:
+    0 0 0 1px rgba(124, 58, 237, 0.2),
+    0 24px 64px rgba(0, 0, 0, 0.5);
+}
+
+/* RGB 테두리 애니메이션 */
+.box-glow {
+  position: absolute;
+  inset: -1px;
+  border-radius: 21px;
+  background: linear-gradient(135deg, #7c3aed, #06b6d4, #ec4899, #7c3aed);
+  background-size: 300% 300%;
+  animation: rgb-border 4s linear infinite;
+  z-index: -1;
+  opacity: 0.6;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  padding: 1px;
+}
+@keyframes rgb-border {
+  0%   { background-position: 0% 50%; }
+  50%  { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+/* ── 로고 ── */
+.logo-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.logo-icon {
+  font-size: 1.8rem;
+  filter: drop-shadow(0 0 8px #a78bfa);
+}
+.logo-text {
+  font-size: 2rem;
+  font-weight: 800;
+  background: linear-gradient(90deg, #a78bfa, #38bdf8, #f472b6);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  animation: shimmer 3s linear infinite;
+}
+@keyframes shimmer {
+  0%   { background-position: 0% center; }
+  100% { background-position: 200% center; }
+}
+.subtitle {
+  text-align: center;
+  color: rgba(255,255,255,0.4);
+  font-size: 0.85rem;
+  margin-bottom: 28px;
+  letter-spacing: 0.05em;
+}
+
+/* ── 탭 ── */
+.tabs {
+  position: relative;
+  display: flex;
+  background: rgba(0,0,0,0.3);
+  border-radius: 10px;
+  padding: 4px;
+  margin-bottom: 24px;
+  border: 1px solid rgba(255,255,255,0.06);
+}
+.tabs button {
+  flex: 1;
+  padding: 9px;
+  border: none;
+  background: transparent;
+  color: rgba(255,255,255,0.45);
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-weight: 600;
+  border-radius: 7px;
+  position: relative;
+  z-index: 1;
+  transition: color 0.25s;
+}
+.tabs button.active { color: #fff; }
+.tab-slider {
+  position: absolute;
+  top: 4px; left: 4px;
+  width: calc(50% - 4px);
+  height: calc(100% - 8px);
+  background: linear-gradient(135deg, #7c3aed, #06b6d4);
+  border-radius: 7px;
+  transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 0 16px rgba(124, 58, 237, 0.5);
+}
+.tab-slider.right { transform: translateX(100%); }
+
+/* ── 입력 필드 ── */
+form { display: flex; flex-direction: column; gap: 12px; }
+.input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.input-icon {
+  position: absolute;
+  left: 12px;
+  font-size: 0.95rem;
+  pointer-events: none;
+  opacity: 0.6;
+}
+.input-wrap input {
+  width: 100%;
+  padding: 12px 12px 12px 40px;
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 10px;
+  background: rgba(0,0,0,0.25);
+  color: #fff;
+  font-size: 0.92rem;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.input-wrap input::placeholder { color: rgba(255,255,255,0.3); }
+.input-wrap input:focus {
+  outline: none;
+  border-color: #7c3aed;
+  box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.2), 0 0 16px rgba(124, 58, 237, 0.15);
+  background: rgba(124, 58, 237, 0.06);
+}
+
+/* ── 메시지 ── */
+.msg {
+  font-size: 0.82rem;
+  text-align: center;
+  padding: 8px 12px;
+  border-radius: 8px;
+  margin: 0;
+}
+.msg.success {
+  color: #4ade80;
+  background: rgba(74, 222, 128, 0.1);
+  border: 1px solid rgba(74, 222, 128, 0.2);
+}
+.msg.error {
+  color: #f87171;
+  background: rgba(248, 113, 113, 0.1);
+  border: 1px solid rgba(248, 113, 113, 0.2);
+}
+
+/* ── 제출 버튼 ── */
+.submit-btn {
+  position: relative;
+  padding: 13px;
+  border: none;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #7c3aed 0%, #06b6d4 100%);
+  background-size: 200% 200%;
+  color: #fff;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  margin-top: 4px;
+  overflow: hidden;
+  transition: transform 0.15s, box-shadow 0.15s;
+  letter-spacing: 0.03em;
+  box-shadow: 0 4px 24px rgba(124, 58, 237, 0.4);
+}
+.submit-btn::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, #06b6d4 0%, #ec4899 100%);
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.submit-btn:hover:not(:disabled)::before { opacity: 1; }
+.submit-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 32px rgba(124, 58, 237, 0.55);
+}
+.submit-btn:active:not(:disabled) { transform: translateY(0); }
+.submit-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.submit-btn span { position: relative; z-index: 1; }
+
+/* 로딩 점 애니메이션 */
+.loading-dots span {
+  animation: blink 1.2s infinite;
+}
+.loading-dots span:nth-child(2) { animation-delay: 0.2s; }
+.loading-dots span:nth-child(3) { animation-delay: 0.4s; }
+@keyframes blink {
+  0%, 80%, 100% { opacity: 0; }
+  40%           { opacity: 1; }
+}
+</style>

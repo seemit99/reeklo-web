@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>캐릭터 파츠 합성 테스트</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body { background:#1a1a2e; color:#fff; font-family:sans-serif; padding:32px; display:flex; gap:48px; align-items:flex-start; flex-wrap:wrap; }
+h2 { font-size:1rem; color:#a78bfa; margin-bottom:16px; }
+.preview {
+  position:relative; width:160px; height:240px;
+  background:#0f2040; border-radius:14px; border:2px solid #333; overflow:hidden; flex-shrink:0;
+}
+.preview img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; }
+.parts-grid { display:flex; flex-direction:column; gap:8px; }
+.part-row { display:flex; align-items:center; gap:12px; }
+.part-thumb { width:60px; height:90px; background:#0f2040; border-radius:8px; border:1px solid #333; overflow:hidden; position:relative; flex-shrink:0; }
+.part-thumb img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; }
+.part-name { color:#a78bfa; font-weight:700; font-size:.85rem; }
+.part-desc { color:#666; font-size:.72rem; margin-top:2px; }
+.label { font-size:.7rem; color:#555; margin-top:6px; text-align:center; }
+</style>
+</head>
+<body>
+<div>
+  <h2>합성 결과 (160x240)</h2>
+  <!-- Layer order: arm -> body -> leg -> head -> accessory -->
+  <div class="preview">
+    <img src="/test-parts/arm_l.png" />
+    <img src="/test-parts/body.png" />
+    <img src="/test-parts/leg_l.png" />
+    <img src="/test-parts/head.png" />
+    <img src="/test-parts/accessory.png" />
+  </div>
+  <div class="label">ARM → BODY → LEG → HEAD → ACCESSORY</div>
+</div>
+<div>
+  <h2>파츠 개별</h2>
+  <div class="parts-grid">
+    <div class="part-row"><div class="part-thumb"><img src="/test-parts/head.png"/></div><div><div class="part-name">HEAD</div><div class="part-desc">머리+헤어</div></div></div>
+    <div class="part-row"><div class="part-thumb"><img src="/test-parts/body.png"/></div><div><div class="part-name">BODY</div><div class="part-desc">몸통+의상</div></div></div>
+    <div class="part-row"><div class="part-thumb"><img src="/test-parts/arm_l.png"/></div><div><div class="part-name">ARM</div><div class="part-desc">팔+무기</div></div></div>
+    <div class="part-row"><div class="part-thumb"><img src="/test-parts/leg_l.png"/></div><div><div class="part-name">LEG</div><div class="part-desc">다리+신발</div></div></div>
+    <div class="part-row"><div class="part-thumb"><img src="/test-parts/accessory.png"/></div><div><div class="part-name">ACCESSORY</div><div class="part-desc">망토</div></div></div>
+  </div>
+</div>
+</body>
+</html>

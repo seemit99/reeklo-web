@@ -1,0 +1,106 @@
+import Phaser from 'phaser'
+import Player from './Player'
+import OtherPlayer from './OtherPlayer'
+import MapManager from './MapManager'
+import ProximityDetector from './ProximityDetector'
+
+export default class GameScene extends Phaser.Scene {
+  constructor() {
+    super({ key: 'GameScene' })
+    this.player = null
+    this.otherPlayers = new Map()
+    this.mapManager = null
+    this.proximityDetector = new ProximityDetector(200)
+    this.positionTimer = 0
+    this.POSITION_INTERVAL = 50  // ms
+
+    // 외부(Vue)에서 주입하는 콜백
+    this.onPositionUpdate = null  // ({ x, y, direction }) => void
+    this.onProximityEnter = null  // (userId) => void
+    this.onProximityLeave = null  // (userId) => void
+  }
+
+  preload() {}
+
+  create(data) {
+    const nickname = data?.nickname || '나'
+
+    this.mapManager = new MapManager(this)
+    const { worldWidth, worldHeight } = this.mapManager.create()
+
+    const spawn = this.mapManager.getSpawnPoint()
+    this.player = new Player(this, spawn.x, spawn.y, nickname)
+
+    this.cameras.main.setBounds(0, 0, worldWidth, worldHeight)
+    this.cameras.main.startFollow(this.player.sprite, true, 0.1, 0.1)
+    this.cameras.main.setZoom(1.4)
+
+    this.cursors = this.input.keyboard.createCursorKeys()
+    this.wasd = this.input.keyboard.addKeys({
+      up:    Phaser.Input.Keyboard.KeyCodes.W,
+      down:  Phaser.Input.Keyboard.KeyCodes.S,
+      left:  Phaser.Input.Keyboard.KeyCodes.A,
+      right: Phaser.Input.Keyboard.KeyCodes.D
+    })
+
+    this.proximityDetector.onEnter = (userId) => this.onProximityEnter?.(userId)
+    this.proximityDetector.onLeave = (userId) => this.onProximityLeave?.(userId)
+  }
+
+  update(time, delta) {
+    if (!this.player) return
+
+    this.player.update(this.cursors, this.wasd)
+
+    this.positionTimer += delta
+    if (this.positionTimer >= this.POSITION_INTERVAL) {
+      this.positionTimer = 0
+      if (this.player.hasMoved && this.onPositionUpdate) {
+        this.onPositionUpdate(this.player.getPosition())
+        this.player.hasMoved = false
+      }
+    }
+
+    this.proximityDetector.update(this.player, this.otherPlayers)
+  }
+
+  // 내 캐릭터 파츠 적용 (Vue → Scene)
+  applyCharacterParts(parts) {
+    this.player?.setParts(parts)
+  }
+
+  // 다른 유저 위치 업데이트 (Vue → Scene)
+  updateOtherPlayer(userId, x, y, direction, nickname, parts) {
+    if (!this.otherPlayers.has(userId)) {
+      const other = new OtherPlayer(this, x, y, userId, nickname || userId)
+      this.otherPlayers.set(userId, other)
+      if (parts?.length > 0) {
+        other.setParts(parts)
+      }
+    } else {
+      this.otherPlayers.get(userId).moveTo(x, y, direction)
+    }
+  }
+
+  // 다른 유저 파츠만 업데이트 (Vue → Scene)
+  setOtherPlayerParts(userId, parts) {
+    this.otherPlayers.get(userId)?.setParts(parts)
+  }
+
+  // 유저 퇴장 (Vue → Scene)
+  removeOtherPlayer(userId) {
+    if (this.otherPlayers.has(userId)) {
+      this.otherPlayers.get(userId).destroy()
+      this.otherPlayers.delete(userId)
+    }
+  }
+
+  // 채팅 말풍선 표시 (Vue → Scene)
+  showChatBubble(userId, message) {
+    if (userId === '__me__') {
+      this.player?.showChat(message)
+    } else if (this.otherPlayers.has(userId)) {
+      this.otherPlayers.get(userId).showChat(message)
+    }
+  }
+}

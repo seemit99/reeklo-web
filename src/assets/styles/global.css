@@ -1,0 +1,31 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  background: #1a1a2e;
+  color: #ffffff;
+  overflow: hidden;
+}
+
+:root {
+  --color-primary: #7c3aed;
+  --color-bg: #1a1a2e;
+  --color-surface: #16213e;
+  --color-border: #333;
+  --color-text: #ffffff;
+  --color-muted: #888888;
+}
+
+button {
+  font-family: inherit;
+}
+
+input, textarea {
+  font-family: inherit;
+  color: #fff;
+}
+</style>
