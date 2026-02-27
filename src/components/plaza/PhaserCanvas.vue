@@ -60,6 +60,8 @@ function onResize() {
 defineExpose({
   applyMyCharacterParts: (parts) =>
     scene?.applyCharacterParts(parts),
+  broadcastCurrentPosition: () =>
+    scene?.broadcastCurrentPosition(),
   updateOtherPlayer: (userId, x, y, direction, nickname, parts) =>
     scene?.updateOtherPlayer(userId, x, y, direction, nickname, parts),
   setOtherPlayerParts: (userId, parts) =>

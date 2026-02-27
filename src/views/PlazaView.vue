@@ -192,6 +192,10 @@ function subscribeAll() {
         }
         // 스폰 위치에 캐릭터 생성 (이미 알고 있는 유저는 위에서 return되므로 teleport 없음)
         phaserRef.value?.updateOtherPlayer(userId, 960, 720, 'down', nickname, parts || [])
+        // 신규 유저(joined)가 들어오면 내 현재 위치를 즉시 브로드캐스트
+        if (type === 'joined') {
+          phaserRef.value?.broadcastCurrentPosition()
+        }
       } else if (type === 'left') {
         onlineUsers.value.delete(userId)
         userParts.value.delete(userId)

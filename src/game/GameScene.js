@@ -69,6 +69,13 @@ export default class GameScene extends Phaser.Scene {
     this.player?.setParts(parts)
   }
 
+  // 현재 위치 즉시 브로드캐스트 (신규 유저 입장 시 호출)
+  broadcastCurrentPosition() {
+    if (this.player && this.onPositionUpdate) {
+      this.onPositionUpdate(this.player.getPosition())
+    }
+  }
+
   // 다른 유저 위치 업데이트 (Vue → Scene)
   updateOtherPlayer(userId, x, y, direction, nickname, parts) {
     if (!this.otherPlayers.has(userId)) {
