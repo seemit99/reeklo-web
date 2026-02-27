@@ -21,7 +21,7 @@
         placeholder="메시지 입력 (Enter)"
         maxlength="100"
         autocomplete="off"
-        @keydown.stop="onKeydown"
+        @keydown="onKeydown"
       />
       <button type="submit">전송</button>
     </form>
@@ -38,7 +38,7 @@ const inputText = ref('')
 const logRef    = ref(null)
 const inputRef  = ref(null)
 
-const MOVE_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'w', 'a', 's', 'd', 'W', 'A', 'S', 'D'])
+const ARROW_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'])
 
 // 전역 Enter → 채팅 입력 활성화
 function onGlobalKeydown(e) {
@@ -52,9 +52,13 @@ onMounted(() => window.addEventListener('keydown', onGlobalKeydown))
 onUnmounted(() => window.removeEventListener('keydown', onGlobalKeydown))
 
 function onKeydown(e) {
-  // 이동 키 누르면 포커스 해제 → Phaser가 키 이벤트 받음
-  if (MOVE_KEYS.has(e.key)) {
+  if (ARROW_KEYS.has(e.key)) {
+    // 방향키: 채팅 종료 + Phaser가 이벤트 받아 캐릭터 이동
     inputRef.value?.blur()
+    // stopPropagation 하지 않으므로 Phaser가 이 키 이벤트를 받음
+  } else {
+    // WASD 포함 나머지 키: 채팅창 유지, Phaser로 전파 차단
+    e.stopPropagation()
   }
 }
 

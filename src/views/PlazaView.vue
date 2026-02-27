@@ -171,10 +171,10 @@ function subscribeAll() {
     `/topic/plaza/${id}/chat`,
     (msg) => {
       const { userId, message, type } = JSON.parse(msg.body)
+      if (userId === String(userStore.user?.id)) return  // 자신의 메시지는 로컬에서 이미 표시됨
       const nickname = onlineUsers.value.get(userId) || userId
-      const isMine   = userId === String(userStore.user?.id)
-      chatRef.value?.addMessage(nickname, message, isMine)
-      phaserRef.value?.showChatBubble(isMine ? '__me__' : userId, message)
+      chatRef.value?.addMessage(nickname, message, false)
+      phaserRef.value?.showChatBubble(userId, message)
     }
   )
 
