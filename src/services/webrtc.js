@@ -13,6 +13,7 @@ class WebRTCService {
     this.socketStore = null
     this.myUserId = null
     this.signalSub = null
+    this._muted = false           // 스트림 없을 때도 상태 추적
   }
 
   /** 초기화: socketStore, myUserId 주입 */
@@ -69,16 +70,15 @@ class WebRTCService {
 
   /** 마이크 뮤트 토글, 현재 뮤트 상태 반환 (true = 뮤트) */
   toggleMute() {
+    this._muted = !this._muted
     const track = this.localStream?.getAudioTracks()[0]
-    if (!track) return true
-    track.enabled = !track.enabled
-    return !track.enabled
+    if (track) track.enabled = !this._muted
+    return this._muted
   }
 
   /** 현재 뮤트 여부 */
   isMuted() {
-    const track = this.localStream?.getAudioTracks()[0]
-    return track ? !track.enabled : true
+    return this._muted
   }
 
   /** 모든 연결 해제 */

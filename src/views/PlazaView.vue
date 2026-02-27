@@ -209,8 +209,7 @@ function subscribeAll() {
         if (parts?.length > 0) {
           userParts.value.set(userId, parts)
         }
-        // 스폰 위치에 캐릭터 생성 (이미 알고 있는 유저는 위에서 return되므로 teleport 없음)
-        phaserRef.value?.updateOtherPlayer(userId, 960, 720, 'down', nickname, parts || [])
+        // 스프라이트는 첫 위치 업데이트 수신 시 정확한 좌표로 생성 (spawn 순간이동 방지)
         // 신규 유저(joined)가 들어오면 내 현재 위치를 즉시 브로드캐스트
         if (type === 'joined') {
           phaserRef.value?.broadcastCurrentPosition()
