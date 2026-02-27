@@ -77,6 +77,17 @@ export default class OtherPlayer {
     this.partImages = []
   }
 
+  // 애니메이션 없이 즉시 이동 (큰 점프 / 초기 위치 설정)
+  teleportTo(x, y, direction) {
+    this.targetX = x
+    this.targetY = y
+    this.direction = direction || this.direction
+    this.sprite.x = x
+    this.sprite.y = y
+    this._syncAttachments()
+    this._updateEye(this.direction)
+  }
+
   moveTo(x, y, direction) {
     this.targetX = x
     this.targetY = y

@@ -86,7 +86,14 @@ export default class GameScene extends Phaser.Scene {
       }
     } else {
       const other = this.otherPlayers.get(userId)
-      other.moveTo(x, y, direction)
+      const dx = Math.abs(other.sprite.x - x)
+      const dy = Math.abs(other.sprite.y - y)
+      // 큰 점프(150px 이상)는 애니메이션 없이 즉시 이동
+      if (dx > 150 || dy > 150) {
+        other.teleportTo(x, y, direction)
+      } else {
+        other.moveTo(x, y, direction)
+      }
       if (nickname) other.setNickname(nickname)
     }
   }
