@@ -6,6 +6,7 @@ export default class Player {
     this.hasMoved = false
     this.positionThrottle = 0
     this.partImages = []
+    this.moveTarget = null  // 우클릭 이동 목표
 
     // 캐릭터 몸체 (원) — physics body
     this.sprite = scene.add.circle(x, y, 18, 0x7c3aed)
@@ -81,6 +82,10 @@ export default class Player {
     this.partImages = []
   }
 
+  setMoveTarget(x, y) {
+    this.moveTarget = { x, y }
+  }
+
   update(cursors, wasd) {
     const body = this.sprite.body
     let vx = 0
@@ -105,6 +110,25 @@ export default class Player {
     if (vx !== 0 && vy !== 0) {
       vx *= 0.707
       vy *= 0.707
+    }
+
+    if (vx !== 0 || vy !== 0) {
+      // 키보드 입력 → 우클릭 목표 취소
+      this.moveTarget = null
+    } else if (this.moveTarget) {
+      // 우클릭 자동 이동
+      const dx = this.moveTarget.x - this.sprite.x
+      const dy = this.moveTarget.y - this.sprite.y
+      const dist = Math.sqrt(dx * dx + dy * dy)
+      if (dist < 8) {
+        this.moveTarget = null
+      } else {
+        vx = (dx / dist) * this.speed
+        vy = (dy / dist) * this.speed
+        this.direction = Math.abs(dx) > Math.abs(dy)
+          ? (dx > 0 ? 'right' : 'left')
+          : (dy > 0 ? 'down' : 'up')
+      }
     }
 
     body.setVelocity(vx, vy)

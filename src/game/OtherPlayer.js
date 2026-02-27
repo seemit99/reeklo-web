@@ -85,7 +85,9 @@ export default class OtherPlayer {
     this.sprite.x = x
     this.sprite.y = y
     this._syncAttachments()
-    this._updateEye(this.direction)
+    // 눈도 즉시 이동 (tween 없이)
+    const { dx, dy } = this._eyeOffset(this.direction)
+    this.eye.setPosition(x + dx, y + dy)
   }
 
   moveTo(x, y, direction) {
@@ -101,7 +103,24 @@ export default class OtherPlayer {
       onUpdate: () => this._syncAttachments()
     })
 
-    this._updateEye(direction)
+    // 눈 트윈은 목표 위치 기준으로 (현재 sprite 위치가 아닌 목표 위치로)
+    const { dx, dy } = this._eyeOffset(direction)
+    this.scene.tweens.add({
+      targets: this.eye,
+      x: x + dx,
+      y: y + dy,
+      duration: 80
+    })
+  }
+
+  _eyeOffset(direction) {
+    const offsets = {
+      left:  { dx: -6, dy:  0 },
+      right: { dx:  6, dy:  0 },
+      up:    { dx:  0, dy: -6 },
+      down:  { dx:  0, dy:  4 }
+    }
+    return offsets[direction] || { dx: 0, dy: 4 }
   }
 
   _syncAttachments() {
@@ -110,22 +129,6 @@ export default class OtherPlayer {
     this.nameTag.setPosition(x, y - 30)
     this.bubbleText.setPosition(x, y - 58)
     this.partImages.forEach(img => img.setPosition(x, y))
-  }
-
-  _updateEye(direction) {
-    const offsets = {
-      left:  { dx: -6, dy: 0 },
-      right: { dx: 6,  dy: 0 },
-      up:    { dx: 0,  dy: -6 },
-      down:  { dx: 0,  dy: 4 }
-    }
-    const { dx, dy } = offsets[direction] || { dx: 0, dy: 4 }
-    this.scene.tweens.add({
-      targets: this.eye,
-      x: this.sprite.x + dx,
-      y: this.sprite.y + dy,
-      duration: 80
-    })
   }
 
   setNickname(nickname) {

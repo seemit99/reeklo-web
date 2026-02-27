@@ -67,6 +67,20 @@ class WebRTCService {
     }
   }
 
+  /** 마이크 뮤트 토글, 현재 뮤트 상태 반환 (true = 뮤트) */
+  toggleMute() {
+    const track = this.localStream?.getAudioTracks()[0]
+    if (!track) return true
+    track.enabled = !track.enabled
+    return !track.enabled
+  }
+
+  /** 현재 뮤트 여부 */
+  isMuted() {
+    const track = this.localStream?.getAudioTracks()[0]
+    return track ? !track.enabled : true
+  }
+
   /** 모든 연결 해제 */
   destroy() {
     this.signalSub?.unsubscribe()

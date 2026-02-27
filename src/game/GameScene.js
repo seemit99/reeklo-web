@@ -45,6 +45,15 @@ export default class GameScene extends Phaser.Scene {
 
     this.proximityDetector.onEnter = (userId) => this.onProximityEnter?.(userId)
     this.proximityDetector.onLeave = (userId) => this.onProximityLeave?.(userId)
+
+    // 우클릭 이동
+    this.input.on('pointerdown', (pointer) => {
+      if (pointer.rightButtonDown()) {
+        this.player?.setMoveTarget(pointer.worldX, pointer.worldY)
+      }
+    })
+    // 브라우저 컨텍스트 메뉴 방지
+    this.game.canvas.addEventListener('contextmenu', (e) => e.preventDefault())
   }
 
   update(time, delta) {

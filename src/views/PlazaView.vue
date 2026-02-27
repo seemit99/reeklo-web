@@ -18,6 +18,24 @@
       <span class="user-count">👤 {{ onlineCount }}명</span>
     </div>
 
+    <!-- 좌측 패널: 마이크 + 유저 목록 -->
+    <div class="left-panel">
+      <button class="mic-btn" :class="{ muted: micMuted }" @click="toggleMic" :title="micMuted ? '마이크 켜기' : '마이크 끄기'">
+        {{ micMuted ? '🔇' : '🎙️' }} {{ micMuted ? '음소거' : '마이크 ON' }}
+      </button>
+      <div class="user-list-title">접속 중</div>
+      <div class="user-list">
+        <div class="user-item me">
+          <span class="online-dot"></span>
+          {{ userStore.user?.nickname }} (나)
+        </div>
+        <div v-for="[uid, nick] in onlineUsers" :key="uid" class="user-item">
+          <span class="online-dot"></span>
+          {{ nick || uid }}
+        </div>
+      </div>
+    </div>
+
     <!-- 채팅 패널 -->
     <ChatPanel ref="chatRef" @send="onChatSend" />
 
@@ -102,6 +120,7 @@ const chatRef   = ref(null)
 const onlineUsers = ref(new Map())  // userId → nickname
 const userParts   = ref(new Map())  // userId → parts[]
 const onlineCount = computed(() => onlineUsers.value.size + 1)  // +나
+const micMuted    = ref(false)
 
 const showRooms      = ref(false)
 const showCreateRoom = ref(false)
@@ -246,6 +265,11 @@ function onChatSend(message) {
   phaserRef.value?.showChatBubble('__me__', message)
 }
 
+// 마이크 뮤트 토글
+function toggleMic() {
+  micMuted.value = webrtcService.toggleMute()
+}
+
 // Phase 3: WebRTC 근접 음성 연결
 function onProximityEnter(userId) {
   webrtcService.connect(userId)
@@ -307,6 +331,64 @@ async function goLobby() {
   color: #fff;
   cursor: pointer;
   font-size: 14px;
+}
+
+/* 좌측 패널 */
+.left-panel {
+  position: absolute;
+  top: 52px;
+  left: 12px;
+  width: 150px;
+  background: rgba(10, 10, 30, 0.72);
+  border: 1px solid #7c3aed44;
+  border-radius: 10px;
+  padding: 8px;
+  backdrop-filter: blur(6px);
+  z-index: 10;
+}
+.mic-btn {
+  width: 100%;
+  padding: 5px 8px;
+  background: #7c3aed55;
+  border: 1px solid #7c3aed77;
+  border-radius: 6px;
+  color: #fff;
+  cursor: pointer;
+  font-size: 12px;
+  margin-bottom: 8px;
+  transition: background 0.2s;
+}
+.mic-btn:hover { background: #7c3aed99; }
+.mic-btn.muted {
+  background: #ef444455;
+  border-color: #ef444477;
+}
+.mic-btn.muted:hover { background: #ef444488; }
+.user-list-title {
+  font-size: 10px;
+  color: #9d7aef;
+  letter-spacing: 0.05em;
+  margin-bottom: 4px;
+  padding-left: 2px;
+}
+.user-list { display: flex; flex-direction: column; gap: 3px; }
+.user-item {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: #ccc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.user-item.me { color: #a78bfa; }
+.online-dot {
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #22c55e;
 }
 .hud button:hover { background: #6d28d9; }
 .plaza-name {
