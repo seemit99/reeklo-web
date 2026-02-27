@@ -20,7 +20,7 @@
 
     <!-- 좌측 패널: 마이크 + 유저 목록 -->
     <div class="left-panel">
-      <button class="mic-btn" :class="{ muted: micMuted }" @click="toggleMic" :title="micMuted ? '마이크 켜기' : '마이크 끄기'">
+      <button class="mic-btn" :class="{ muted: micMuted, speaking: isSpeaking }" @click="toggleMic" :title="micMuted ? '마이크 켜기' : '마이크 끄기'">
         {{ micMuted ? '🔇' : '🎙️' }} {{ micMuted ? '음소거' : '마이크 ON' }}
       </button>
       <div class="user-list-title">접속 중</div>
@@ -121,6 +121,7 @@ const onlineUsers = ref(new Map())  // userId → nickname
 const userParts   = ref(new Map())  // userId → parts[]
 const onlineCount = computed(() => onlineUsers.value.size + 1)  // +나
 const micMuted    = ref(false)
+const isSpeaking  = ref(false)
 
 const showRooms      = ref(false)
 const showCreateRoom = ref(false)
@@ -146,6 +147,7 @@ onMounted(async () => {
       clearInterval(waitConnected)
       subscribeAll()
       // WebRTC 초기화
+      webrtcService.onSpeaking = (v) => { isSpeaking.value = v }
       await webrtcService.init(socketStore, userStore.user?.id)
     }
   }, 200)
@@ -242,12 +244,12 @@ function getMyEquippedParts() {
 }
 
 function onSceneReady() {
-  // 씬 준비 완료 후 내 캐릭터 파츠 적용
-  const myParts = getMyEquippedParts()
-  if (myParts.length > 0) {
-    // GameScene이 완전히 초기화될 때까지 잠깐 대기
-    setTimeout(() => phaserRef.value?.applyMyCharacterParts(myParts), 300)
-  }
+  // 씬 준비 완료 후 내 닉네임 + 캐릭터 파츠 적용
+  setTimeout(() => {
+    phaserRef.value?.setPlayerNickname(userStore.user?.nickname)
+    const myParts = getMyEquippedParts()
+    if (myParts.length > 0) phaserRef.value?.applyMyCharacterParts(myParts)
+  }, 300)
 }
 
 // 내 위치 변경 → 서버로 전송
@@ -363,6 +365,10 @@ async function goLobby() {
   border-color: #ef444477;
 }
 .mic-btn.muted:hover { background: #ef444488; }
+.mic-btn.speaking {
+  border-color: #22c55e;
+  box-shadow: 0 0 8px #22c55e88;
+}
 .user-list-title {
   font-size: 10px;
   color: #9d7aef;

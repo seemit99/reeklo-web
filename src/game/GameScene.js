@@ -46,8 +46,13 @@ export default class GameScene extends Phaser.Scene {
     this.proximityDetector.onEnter = (userId) => this.onProximityEnter?.(userId)
     this.proximityDetector.onLeave = (userId) => this.onProximityLeave?.(userId)
 
-    // 우클릭 이동
+    // 우클릭 이동 (클릭 + 홀드 모두)
     this.input.on('pointerdown', (pointer) => {
+      if (pointer.rightButtonDown()) {
+        this.player?.setMoveTarget(pointer.worldX, pointer.worldY)
+      }
+    })
+    this.input.on('pointermove', (pointer) => {
       if (pointer.rightButtonDown()) {
         this.player?.setMoveTarget(pointer.worldX, pointer.worldY)
       }
@@ -76,6 +81,13 @@ export default class GameScene extends Phaser.Scene {
   // 내 캐릭터 파츠 적용 (Vue → Scene)
   applyCharacterParts(parts) {
     this.player?.setParts(parts)
+  }
+
+  // 내 닉네임 업데이트 (Vue → Scene)
+  setPlayerNickname(nickname) {
+    if (nickname && this.player) {
+      this.player.nameTag.setText(nickname)
+    }
   }
 
   // 현재 위치 즉시 브로드캐스트 (신규 유저 입장 시 호출)

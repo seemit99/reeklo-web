@@ -14,6 +14,9 @@ class WebRTCService {
     this.myUserId = null
     this.signalSub = null
     this._muted = false           // 스트림 없을 때도 상태 추적
+    this._audioCtx = null
+    this._vadTimer = null
+    this.onSpeaking = null        // (isSpeaking: boolean) => void
   }
 
   /** 초기화: socketStore, myUserId 주입 */
@@ -23,6 +26,7 @@ class WebRTCService {
 
     try {
       this.localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false })
+      this._startVAD()
     } catch (e) {
       console.warn('[WebRTC] 마이크 권한 없음:', e.message)
     }
@@ -83,11 +87,40 @@ class WebRTCService {
 
   /** 모든 연결 해제 */
   destroy() {
+    clearInterval(this._vadTimer)
+    this._audioCtx?.close()
+    this._audioCtx = null
     this.signalSub?.unsubscribe()
     this.peers.forEach(pc => pc.close())
     this.peers.clear()
     this.localStream?.getTracks().forEach(t => t.stop())
     this.localStream = null
+  }
+
+  // ─── VAD (음성 감지) ────────────────────────────────────────
+
+  _startVAD() {
+    try {
+      this._audioCtx = new AudioContext()
+      const analyser = this._audioCtx.createAnalyser()
+      analyser.fftSize = 512
+      const source = this._audioCtx.createMediaStreamSource(this.localStream)
+      source.connect(analyser)
+      const data = new Uint8Array(analyser.fftSize)
+
+      this._vadTimer = setInterval(() => {
+        analyser.getByteTimeDomainData(data)
+        let sum = 0
+        for (let i = 0; i < data.length; i++) {
+          const v = (data[i] - 128) / 128
+          sum += v * v
+        }
+        const rms = Math.sqrt(sum / data.length)
+        this.onSpeaking?.(rms > 0.02 && !this._muted)
+      }, 80)
+    } catch (e) {
+      console.warn('[WebRTC] VAD 초기화 실패:', e.message)
+    }
   }
 
   // ─── 내부 메서드 ───────────────────────────────────────────
