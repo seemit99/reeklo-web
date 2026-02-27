@@ -186,9 +186,9 @@ function subscribeAll() {
         onlineUsers.value.set(userId, nickname)
         if (parts?.length > 0) {
           userParts.value.set(userId, parts)
-          // 이미 OtherPlayer가 존재하면 바로 파츠 적용
-          phaserRef.value?.setOtherPlayerParts(userId, parts)
         }
+        // 스폰 위치에 캐릭터 즉시 생성 (위치 업데이트 전에도 보이도록)
+        phaserRef.value?.updateOtherPlayer(userId, 960, 720, 'down', nickname, parts || [])
       } else if (type === 'left') {
         onlineUsers.value.delete(userId)
         userParts.value.delete(userId)
