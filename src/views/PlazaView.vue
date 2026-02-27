@@ -182,7 +182,9 @@ function subscribeAll() {
     `/topic/plaza/${id}/users`,
     (msg) => {
       const { type, userId, nickname, parts } = JSON.parse(msg.body)
-      if (type === 'joined') {
+      if (type === 'joined' || type === 'existing') {
+        if (userId === String(userStore.user?.id)) return  // 자기 자신의 입장 이벤트 무시
+        if (type === 'existing' && onlineUsers.value.has(userId)) return  // 이미 알고 있는 유저 스킵
         onlineUsers.value.set(userId, nickname)
         if (parts?.length > 0) {
           userParts.value.set(userId, parts)
