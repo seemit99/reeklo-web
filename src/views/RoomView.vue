@@ -86,8 +86,9 @@ const messageEl  = ref(null)
 const onlineUsers = ref(new Map())   // userId → nickname
 const voiceUsers  = ref(new Set())   // 현재 음성 연결 중인 유저
 
-let chatSub     = null
-let userJoinSub = null
+let chatSub      = null
+let userJoinSub  = null
+let membersSub   = null
 
 const isOwner = computed(() =>
   roomStore.currentRoom?.ownerId === userStore.user?.id
@@ -106,8 +107,10 @@ onMounted(async () => {
       subscribeRoom()
       await webrtcService.init(socketStore, userStore.user?.id)
 
-      // 입장 알림
-      socketStore.publish(`/app/room/${roomId}/join`, {})
+      // 입장 알림 (닉네임 포함)
+      socketStore.publish(`/app/room/${roomId}/join`, {
+        nickname: userStore.user?.nickname
+      })
     }
   }, 200)
 })
@@ -115,6 +118,7 @@ onMounted(async () => {
 onUnmounted(async () => {
   chatSub?.unsubscribe()
   userJoinSub?.unsubscribe()
+  membersSub?.unsubscribe()
   webrtcService.destroy()
 
   // 퇴장 알림
@@ -135,14 +139,22 @@ function subscribeRoom() {
 
   // 유저 입퇴장
   userJoinSub = socketStore.subscribe(`/topic/room/${roomId}`, (msg) => {
-    const { type, userId } = JSON.parse(msg.body)
+    const { type, userId, nickname } = JSON.parse(msg.body)
     if (type === 'user:joined') {
-      onlineUsers.value.set(userId, userId)
+      onlineUsers.value.set(userId, nickname || userId)
     } else if (type === 'user:left') {
       onlineUsers.value.delete(userId)
       webrtcService.disconnect(userId)
       voiceUsers.value.delete(userId)
     }
+  })
+
+  // 입장 시 기존 유저 목록 수신 (나보다 먼저 들어온 사람들)
+  membersSub = socketStore.subscribe(`/user/queue/room/${roomId}/members`, (msg) => {
+    const { members } = JSON.parse(msg.body)
+    members.forEach(({ userId, nickname }) => {
+      onlineUsers.value.set(userId, nickname || userId)
+    })
   })
 
   // WebRTC 시그널 구독
