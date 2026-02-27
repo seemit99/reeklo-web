@@ -78,7 +78,9 @@ export default class GameScene extends Phaser.Scene {
         other.setParts(parts)
       }
     } else {
-      this.otherPlayers.get(userId).moveTo(x, y, direction)
+      const other = this.otherPlayers.get(userId)
+      other.moveTo(x, y, direction)
+      if (nickname) other.setNickname(nickname)
     }
   }
 

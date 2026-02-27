@@ -157,6 +157,7 @@ function subscribeAll() {
     (msg) => {
       const { userId, position } = JSON.parse(msg.body)
       if (userId === String(userStore.user?.id)) return
+      if (!onlineUsers.value.has(userId)) return  // joined/existing 이벤트 전에 오는 포지션 무시
       phaserRef.value?.updateOtherPlayer(
         userId, position.x, position.y, position.direction,
         onlineUsers.value.get(userId),
@@ -184,12 +185,12 @@ function subscribeAll() {
       const { type, userId, nickname, parts } = JSON.parse(msg.body)
       if (type === 'joined' || type === 'existing') {
         if (userId === String(userStore.user?.id)) return  // 자기 자신의 입장 이벤트 무시
-        if (type === 'existing' && onlineUsers.value.has(userId)) return  // 이미 알고 있는 유저 스킵
+        if (onlineUsers.value.has(userId)) return  // 이미 알고 있는 유저 스킵
         onlineUsers.value.set(userId, nickname)
         if (parts?.length > 0) {
           userParts.value.set(userId, parts)
         }
-        // 스폰 위치에 캐릭터 즉시 생성 (위치 업데이트 전에도 보이도록)
+        // 스폰 위치에 캐릭터 생성 (이미 알고 있는 유저는 위에서 return되므로 teleport 없음)
         phaserRef.value?.updateOtherPlayer(userId, 960, 720, 'down', nickname, parts || [])
       } else if (type === 'left') {
         onlineUsers.value.delete(userId)
