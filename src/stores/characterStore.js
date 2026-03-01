@@ -5,10 +5,12 @@ import api from '@/services/api'
 export const useCharacterStore = defineStore('character', () => {
   // 현재 편집 중인 프리셋
   const preset = ref({
-    headPartId: null,
-    bodyPartId: null,
-    armPartId: null,
-    legPartId: null,
+    headPartId:      null,
+    bodyPartId:      null,
+    armLPartId:      null,
+    armRPartId:      null,
+    legLPartId:      null,
+    legRPartId:      null,
     accessoryPartId: null
   })
 
@@ -28,8 +30,10 @@ export const useCharacterStore = defineStore('character', () => {
       preset.value = {
         headPartId:      res.data.headPartId      ?? null,
         bodyPartId:      res.data.bodyPartId      ?? null,
-        armPartId:       res.data.armPartId       ?? null,
-        legPartId:       res.data.legPartId       ?? null,
+        armLPartId:      res.data.armLPartId      ?? null,
+        armRPartId:      res.data.armRPartId      ?? null,
+        legLPartId:      res.data.legLPartId      ?? null,
+        legRPartId:      res.data.legRPartId      ?? null,
         accessoryPartId: res.data.accessoryPartId ?? null
       }
     }

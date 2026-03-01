@@ -43,8 +43,8 @@ export default class Player {
     const valid = parts.filter(p => p.url)
     if (valid.length === 0) return
 
-    // 렌더 순서: 뒤에서 앞으로
-    const ORDER = ['LEG', 'ARM', 'BODY', 'HEAD', 'ACCESSORY']
+    // 렌더 순서 (하단→상단): 오른팔(뒤) → 몸통 → 오른다리(뒤) → 왼다리(앞) → 왼팔(앞) → 머리 → 악세서리
+    const ORDER = ['ARM_R', 'BODY', 'LEG_R', 'LEG_L', 'ARM_L', 'HEAD', 'ACCESSORY']
     valid.sort((a, b) => ORDER.indexOf(a.type) - ORDER.indexOf(b.type))
 
     const needLoad = valid.filter(p => !this.scene.textures.exists(this._texKey(p.url)))

@@ -166,10 +166,12 @@ const characterStore = useCharacterStore()
 const userStore = useUserStore()
 
 const categories = [
-  { label: '머리',    value: 'HEAD',      icon: '🎭' },
-  { label: '몸통',   value: 'BODY',      icon: '👕' },
-  { label: '팔',     value: 'ARM',       icon: '💪' },
-  { label: '다리',   value: 'LEG',       icon: '👖' },
+  { label: '머리',     value: 'HEAD',      icon: '🎭' },
+  { label: '몸통',     value: 'BODY',      icon: '👕' },
+  { label: '왼팔',     value: 'ARM_L',     icon: '💪' },
+  { label: '오른팔',   value: 'ARM_R',     icon: '🦾' },
+  { label: '왼다리',   value: 'LEG_L',     icon: '👖' },
+  { label: '오른다리', value: 'LEG_R',     icon: '🦵' },
   { label: '악세서리', value: 'ACCESSORY', icon: '✨' }
 ]
 
@@ -192,8 +194,18 @@ const filteredParts = computed(() =>
   characterStore.parts.filter(p => p.partType === selectedCategory.value)
 )
 
+const SLOT_KEY_MAP = {
+  HEAD:      'headPartId',
+  BODY:      'bodyPartId',
+  ARM_L:     'armLPartId',
+  ARM_R:     'armRPartId',
+  LEG_L:     'legLPartId',
+  LEG_R:     'legRPartId',
+  ACCESSORY: 'accessoryPartId',
+}
+
 function slotKey(partType) {
-  return `${partType.toLowerCase()}PartId`
+  return SLOT_KEY_MAP[partType] ?? `${partType.toLowerCase()}PartId`
 }
 
 function isEquipped(part) {
@@ -215,14 +227,13 @@ function unequip(partType) {
   characterStore.preset[slotKey(partType)] = null
 }
 
-// 512x768 스펙 기준 레이어 순서: ARM_L → BODY → LEG → ARM_R → HEAD → ACCESSORY
-// ARM은 현재 단일 슬롯이므로 arm 하나를 앞/뒤로 분리하지 않고 body 뒤에 배치
-const LAYER_ORDER = ['arm', 'body', 'leg', 'head', 'accessory']
+// 레이어 순서 (하단 → 상단): 오른팔(뒤) → 몸통 → 오른다리(뒤) → 왼다리(앞) → 왼팔(앞) → 머리 → 악세서리
+const LAYER_ORDER = ['ARM_R', 'BODY', 'LEG_R', 'LEG_L', 'ARM_L', 'HEAD', 'ACCESSORY']
 
 const layeredImages = computed(() => {
   return LAYER_ORDER
     .map(slot => {
-      const partId = characterStore.preset[`${slot}PartId`]
+      const partId = characterStore.preset[SLOT_KEY_MAP[slot]]
       if (!partId) return null
       return characterStore.parts.find(p => p.id === partId)?.imageUrl ?? null
     })
