@@ -2,11 +2,22 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import api from '@/services/api'
 
+// JWT 만료 검증 — 토큰이 있어도 만료됐으면 비로그인 취급
+function isTokenValid(t) {
+  if (!t) return false
+  try {
+    const payload = JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')))
+    return typeof payload.exp === 'number' && payload.exp * 1000 > Date.now() + 5000
+  } catch {
+    return false
+  }
+}
+
 export const useUserStore = defineStore('user', () => {
   const user = ref(null)
   const token = ref(localStorage.getItem('token') || null)
 
-  const isLoggedIn = computed(() => !!token.value)
+  const isLoggedIn = computed(() => isTokenValid(token.value))
 
   function setToken(newToken) {
     token.value = newToken

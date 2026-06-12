@@ -45,6 +45,8 @@ const router = createRouter({
 router.beforeEach((to) => {
   const userStore = useUserStore()
   if (to.meta.requiresAuth && !userStore.isLoggedIn) {
+    // 만료/잘못된 토큰이 남아있으면 정리하고 로그인으로
+    userStore.logout()
     return { name: 'Login' }
   }
 })

@@ -16,10 +16,8 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    const url = error.config?.url || ''
-    // /me 호출 실패는 조용히 처리 (회원가입/로그인 직후 타이밍 이슈)
-    const isMeRequest = url.includes('/users/me')
-    if (error.response?.status === 401 && !isMeRequest) {
+    // 인증 실패는 어떤 경로든 토큰 정리 후 로그인으로 (만료 토큰으로 떠도는 유저 차단)
+    if (error.response?.status === 401) {
       localStorage.removeItem('token')
       window.location.href = '/#/login'
     }
