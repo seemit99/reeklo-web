@@ -129,8 +129,9 @@ function subscribeRoom() {
   // 채팅 수신
   chatSub = socketStore.subscribe(`/topic/room/${roomId}/chat`, (msg) => {
     const { userId, message, nickname } = JSON.parse(msg.body)
-    const isMine = userId === String(userStore.user?.id)
-    addMessage(nickname || userId, message, isMine)
+    // 내 메시지는 전송 시 로컬 에코로 이미 표시했으므로 무시 (중복 방지)
+    if (userId === String(userStore.user?.id)) return
+    addMessage(nickname || userId, message, false)
   })
 
   // 유저 입퇴장

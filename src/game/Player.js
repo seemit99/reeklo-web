@@ -41,12 +41,14 @@ export default class Player {
     this.rig.applyParts(parts)
   }
 
-  update(cursors, wasd, delta = 16) {
+  update(cursors, wasd, delta = 16, frozen = false) {
     const body = this.sprite.body
     let vx = 0
     let vy = 0
 
-    if (cursors.left.isDown || wasd.left.isDown) {
+    if (frozen) {
+      // 채팅 입력 중 — 키 상태와 무관하게 정지
+    } else if (cursors.left.isDown || wasd.left.isDown) {
       vx = -this.speed
       this.direction = 'left'
     } else if (cursors.right.isDown || wasd.right.isDown) {
@@ -55,10 +57,12 @@ export default class Player {
     }
 
     // 상하 이동은 바라보는 방향(좌우 반전)을 바꾸지 않는다 — 마지막 좌우 방향 유지
-    if (cursors.up.isDown || wasd.up.isDown) {
-      vy = -this.speed
-    } else if (cursors.down.isDown || wasd.down.isDown) {
-      vy = this.speed
+    if (!frozen) {
+      if (cursors.up.isDown || wasd.up.isDown) {
+        vy = -this.speed
+      } else if (cursors.down.isDown || wasd.down.isDown) {
+        vy = this.speed
+      }
     }
 
     if (vx !== 0 && vy !== 0) {

@@ -38,22 +38,21 @@ const inputText = ref('')
 const logRef    = ref(null)
 const inputRef  = ref(null)
 
-const MOVE_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'w', 'a', 's', 'd', 'W', 'A', 'S', 'D'])
-
-// 전역 Enter → 채팅 입력 활성화
+// 전역 Enter → 채팅 입력 활성화 (다른 입력창에 포커스가 있을 땐 가로채지 않음)
 function onGlobalKeydown(e) {
-  if (e.key === 'Enter' && document.activeElement !== inputRef.value) {
-    e.preventDefault()
-    inputRef.value?.focus()
-  }
+  if (e.key !== 'Enter' || document.activeElement === inputRef.value) return
+  const ae = document.activeElement
+  if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.isContentEditable)) return
+  e.preventDefault()
+  inputRef.value?.focus()
 }
 
 onMounted(() => window.addEventListener('keydown', onGlobalKeydown))
 onUnmounted(() => window.removeEventListener('keydown', onGlobalKeydown))
 
 function onKeydown(e) {
-  // 이동 키 누르면 포커스 해제 → Phaser가 키 이벤트 받음
-  if (MOVE_KEYS.has(e.key)) {
+  // 입력 중에는 모든 키가 채팅으로만 — Esc로 게임 조작 복귀
+  if (e.key === 'Escape') {
     inputRef.value?.blur()
   }
 }

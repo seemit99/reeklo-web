@@ -62,7 +62,20 @@ export default class GameScene extends Phaser.Scene {
   update(time, delta) {
     if (!this.player) return
 
-    this.player.update(this.cursors, this.wasd, delta)
+    // 채팅 등 입력창에 포커스가 있으면 이동을 동결하고 키 캡처를 풀어 글자가 정상 입력되게 함
+    const ae = document.activeElement
+    const typing = !!ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.isContentEditable)
+    if (typing !== this._typing) {
+      this._typing = typing
+      if (typing) {
+        this.input.keyboard.resetKeys()
+        this.input.keyboard.disableGlobalCapture()
+      } else {
+        this.input.keyboard.enableGlobalCapture()
+      }
+    }
+
+    this.player.update(this.cursors, this.wasd, delta, typing)
 
     for (const other of this.otherPlayers.values()) {
       other.update(delta)

@@ -202,10 +202,11 @@ function subscribeAll() {
     `/topic/plaza/${id}/chat`,
     (msg) => {
       const { userId, message, type } = JSON.parse(msg.body)
+      // 내 메시지는 전송 시 로컬 에코로 이미 표시했으므로 무시 (중복 방지)
+      if (userId === String(userStore.user?.id)) return
       const nickname = onlineUsers.value.get(userId) || userId
-      const isMine   = userId === String(userStore.user?.id)
-      chatRef.value?.addMessage(nickname, message, isMine)
-      phaserRef.value?.showChatBubble(isMine ? '__me__' : userId, message)
+      chatRef.value?.addMessage(nickname, message, false)
+      phaserRef.value?.showChatBubble(userId, message)
     }
   )
 
