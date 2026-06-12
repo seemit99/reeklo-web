@@ -352,7 +352,7 @@ const CANVAS_H = RIG_SPEC.canvasHeight
 const BONES = {
   HEAD:  { from: [182, 229], to: [182, 46],  label: ['목(턱 밑)', '정수리'] },
   BODY:  { from: [182, 229], to: [179, 318], label: ['목', '골반(다리 시작)'] },
-  ARM_L: { from: [162, 231], to: [142, 310], label: ['어깨', '손끝'] },
+  ARM_L: { from: [150, 219], to: [142, 310], label: ['어깨', '손끝'] },
   ARM_R: { from: [214, 215], to: [236, 306], label: ['어깨', '손끝'] },
   LEG_L: { from: [148, 309], to: [133, 424], label: ['골반(다리 시작)', '발끝'] },
   LEG_R: { from: [210, 326], to: [198, 433], label: ['골반(다리 시작)', '발끝'] }
@@ -694,7 +694,7 @@ async function handleDelete(part) {
 }
 
 // 기본 레이어 순서 (고스트 표시용 — 미리보기는 사용자 순서를 따름)
-const LAYER_ORDER = ['ARM_R', 'BODY', 'LEG_R', 'LEG_L', 'ARM_L', 'HEAD', 'ACCESSORY']
+const LAYER_ORDER = ['ARM_L', 'LEG_R', 'LEG_L', 'BODY', 'ARM_R', 'HEAD', 'ACCESSORY']
 
 // 빈 슬롯은 기본 파츠 이미지로 채워 인게임 모습과 동일하게 합성 (사용자 레이어 순서 반영)
 const layeredImages = computed(() => {

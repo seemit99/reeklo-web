@@ -11,8 +11,8 @@ const TYPE_TO_SLOT = {
   ACCESSORY: 'accessory'   // 기본 텍스처 없음 — 파츠 적용 시에만 표시, 머리를 따라 움직임
 }
 
-// 기본 레이어 순서 (뒤 → 앞)
-export const DEFAULT_LAYER_ORDER = ['ARM_R', 'BODY', 'LEG_R', 'LEG_L', 'ARM_L', 'HEAD', 'ACCESSORY']
+// 기본 레이어 순서 (뒤 → 앞) — 왼팔은 몸통(자켓) 뒤, 다리는 치마 뒤
+export const DEFAULT_LAYER_ORDER = ['ARM_L', 'LEG_R', 'LEG_L', 'BODY', 'ARM_R', 'HEAD', 'ACCESSORY']
 
 // 사용자 뼈대 관절 좌표 CSV("HEAD:182:229,...") ↔ {HEAD:{x,y},...}
 export function parseRigPivots(csv) {
