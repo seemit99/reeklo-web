@@ -4,7 +4,7 @@ export default class Player {
   constructor(scene, x, y, nickname = '나') {
     this.scene = scene
     this.speed = 180
-    this.direction = 'down'
+    this.direction = 'left'   // 기본 원화가 왼쪽을 봄 — 'left'/'right'만 사용 (좌우 반전용)
     this.hasMoved = false
     this.isMoving = false
 
@@ -54,12 +54,11 @@ export default class Player {
       this.direction = 'right'
     }
 
+    // 상하 이동은 바라보는 방향(좌우 반전)을 바꾸지 않는다 — 마지막 좌우 방향 유지
     if (cursors.up.isDown || wasd.up.isDown) {
       vy = -this.speed
-      this.direction = 'up'
     } else if (cursors.down.isDown || wasd.down.isDown) {
       vy = this.speed
-      this.direction = 'down'
     }
 
     if (vx !== 0 && vy !== 0) {
