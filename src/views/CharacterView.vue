@@ -3,12 +3,12 @@
     <!-- 헤더 -->
     <header class="header">
       <button class="btn-back" @click="$router.back()">← 뒤로</button>
-      <h2>캐릭터 커스텀</h2>
-      <span class="nickname">{{ userStore.user?.nickname }}</span>
+      <h2 class="title">캐릭터 락커룸</h2>
+      <span class="nickname">@{{ userStore.user?.nickname }}</span>
     </header>
 
     <div class="main-layout">
-      <!-- 왼쪽: 카테고리 -->
+      <!-- 왼쪽: 카테고리 레일 -->
       <aside class="category-panel">
         <button
           v-for="cat in categories"
@@ -22,40 +22,16 @@
         </button>
       </aside>
 
-      <!-- 가운데: 캐릭터 미리보기 -->
+      <!-- 가운데: 무대 미리보기 -->
       <section class="preview-panel">
-        <div class="preview-box">
-          <!-- 레이어 순서: ARM_L → BODY → LEG → ARM_R → HEAD → ACCESSORY -->
-          <template v-if="hasEquippedParts">
+        <div class="stage">
+          <div class="stage-spotlight"></div>
+          <div class="stage-floor"></div>
+          <div class="preview-box">
+            <!-- 빈 슬롯은 기본 파츠로 채워서 인게임과 동일하게 표시 -->
             <img v-for="(url, idx) in layeredImages" :key="idx"
               :src="url" class="preview-layer" alt="" />
-          </template>
-          <!-- 미장착 더미 (512:768 = 2:3 비율 치비) -->
-          <svg v-else viewBox="0 0 100 150" class="dummy-svg">
-            <!-- 머리 -->
-            <circle cx="50" cy="38" r="28" fill="#2a3a52"/>
-            <!-- 귀 -->
-            <circle cx="24" cy="40" r="7" fill="#253348"/>
-            <circle cx="76" cy="40" r="7" fill="#253348"/>
-            <!-- 눈 -->
-            <ellipse cx="42" cy="36" rx="5" ry="5.5" fill="#1a2535"/>
-            <ellipse cx="58" cy="36" rx="5" ry="5.5" fill="#1a2535"/>
-            <!-- 볼터치 -->
-            <ellipse cx="34" cy="44" rx="6" ry="3.5" fill="rgba(255,150,150,0.18)"/>
-            <ellipse cx="66" cy="44" rx="6" ry="3.5" fill="rgba(255,150,150,0.18)"/>
-            <!-- 몸통 -->
-            <rect x="30" y="68" width="40" height="36" rx="8" fill="#253348"/>
-            <!-- 왼팔 -->
-            <rect x="12" y="70" width="16" height="30" rx="7" fill="#253348"/>
-            <!-- 오른팔 -->
-            <rect x="72" y="70" width="16" height="30" rx="7" fill="#253348"/>
-            <!-- 왼다리 -->
-            <rect x="31" y="102" width="16" height="34" rx="7" fill="#1e2d40"/>
-            <!-- 오른다리 -->
-            <rect x="53" y="102" width="16" height="34" rx="7" fill="#1e2d40"/>
-            <!-- 파츠 없음 텍스트 -->
-            <text x="50" y="148" text-anchor="middle" font-size="6" fill="#3a5070">파츠를 선택해주세요</text>
-          </svg>
+          </div>
         </div>
 
         <!-- 현재 장착 요약 -->
@@ -64,12 +40,13 @@
             v-for="cat in categories"
             :key="cat.value"
             class="summary-slot"
-            :class="{ filled: getEquippedPart(cat.value) }"
+            :class="{ custom: getEquippedPart(cat.value), active: selectedCategory === cat.value }"
             @click="selectedCategory = cat.value"
           >
             <span class="summary-icon">{{ cat.icon }}</span>
+            <span class="summary-label">{{ cat.label }}</span>
             <span class="summary-name">
-              {{ getEquippedPart(cat.value)?.name ?? '없음' }}
+              {{ getEquippedPart(cat.value)?.name ?? (BASE_PARTS[cat.value] ? '기본' : '없음') }}
             </span>
           </div>
         </div>
@@ -91,31 +68,57 @@
 
         <div v-if="loading" class="loading-msg">불러오는 중...</div>
 
-        <div v-else class="parts-grid">
-          <!-- 장착 해제 카드 -->
+        <div v-else class="parts-grid" :key="selectedCategory">
+          <!-- 기본 파츠 카드 (삭제 불가, 장착 해제 = 기본으로 복귀) -->
           <div
+            v-if="BASE_PARTS[selectedCategory]"
+            class="part-card base-card"
+            :class="{ equipped: !getEquippedPart(selectedCategory) }"
+            :style="{ '--i': 0 }"
+            @click="unequip(selectedCategory)"
+          >
+            <span class="base-tag">기본</span>
+            <img :src="BASE_PARTS[selectedCategory].url" class="part-img" alt="" />
+            <div class="part-name">{{ BASE_PARTS[selectedCategory].name }}</div>
+            <div v-if="!getEquippedPart(selectedCategory)" class="equipped-badge">장착중</div>
+          </div>
+          <!-- 기본 파츠가 없는 슬롯(악세서리)은 '없음' 카드 -->
+          <div
+            v-else
             class="part-card unequip-card"
-            :class="{ active: !getEquippedPart(selectedCategory) }"
+            :class="{ equipped: !getEquippedPart(selectedCategory) }"
+            :style="{ '--i': 0 }"
             @click="unequip(selectedCategory)"
           >
             <div class="part-img-placeholder">✕</div>
             <div class="part-name">없음</div>
+            <div v-if="!getEquippedPart(selectedCategory)" class="equipped-badge">장착중</div>
           </div>
 
           <div
-            v-for="part in filteredParts"
+            v-for="(part, idx) in filteredParts"
             :key="part.id"
             class="part-card"
             :class="{ equipped: isEquipped(part) }"
+            :style="{ '--i': idx + 1 }"
             @click="toggleEquip(part)"
           >
             <img v-if="part.imageUrl" :src="part.imageUrl" class="part-img" alt="" />
             <div v-else class="part-img-placeholder">{{ currentCategory.icon }}</div>
             <div class="part-name">{{ part.name }}</div>
-            <div v-if="isEquipped(part)" class="equipped-badge">✓ 장착</div>
+            <div v-if="isEquipped(part)" class="equipped-badge">장착중</div>
+            <!-- 내가 만든 파츠만 삭제 가능 (두 번 눌러 확정) -->
+            <button
+              v-if="isMine(part)"
+              class="btn-delete"
+              :class="{ confirm: pendingDeleteId === part.id }"
+              @click.stop="handleDelete(part)"
+            >
+              {{ pendingDeleteId === part.id ? '확인?' : '🗑' }}
+            </button>
           </div>
 
-          <div v-if="filteredParts.length === 0" class="empty-msg">
+          <div v-if="filteredParts.length === 0 && !BASE_PARTS[selectedCategory]" class="empty-msg">
             이 카테고리에 파츠가 없습니다.<br/>
             <button class="link-btn" @click="showUploadModal = true">파츠를 업로드해보세요</button>
           </div>
@@ -123,33 +126,125 @@
       </section>
     </div>
 
-    <!-- 업로드 모달 -->
-    <div v-if="showUploadModal" class="modal-overlay" @click.self="showUploadModal = false">
-      <div class="modal">
+    <!-- 업로드 모달 (정렬 에디터 포함) -->
+    <div v-if="showUploadModal" class="modal-overlay" @click.self="closeUpload">
+      <div class="modal" :class="{ wide: editorImg }">
         <h3>새 파츠 추가</h3>
-        <div class="form-group">
-          <label>이미지 파일</label>
-          <input type="file" accept="image/*" @change="onFileChange" />
-          <span class="form-hint">PNG, JPG, SVG 등 (최대 10MB)</span>
-        </div>
-        <div class="form-group">
-          <label>파츠 이름</label>
-          <input v-model="uploadForm.name" type="text" placeholder="예: 멋진 헬멧" />
-        </div>
-        <div class="form-group">
-          <label>파츠 타입</label>
-          <select v-model="uploadForm.partType">
-            <option v-for="cat in categories" :key="cat.value" :value="cat.value">
-              {{ cat.icon }} {{ cat.label }}
-            </option>
-          </select>
-        </div>
-        <p v-if="uploadError" class="error-msg">{{ uploadError }}</p>
-        <div class="modal-actions">
-          <button class="btn-cancel" @click="showUploadModal = false">취소</button>
-          <button class="btn-confirm" :disabled="uploading" @click="handleUpload">
-            {{ uploading ? '업로드 중...' : '추가하기' }}
-          </button>
+
+        <div class="upload-body">
+          <!-- 정렬 에디터 — 파일 선택 후 표시 -->
+          <div v-if="editorImg" class="align-wrap">
+            <div
+              class="align-stage"
+              :class="{ grabbing: isDragging, pinning: pinMode }"
+              @pointerdown="onDragStart"
+              @pointermove="onDragMove"
+              @pointerup="onDragEnd"
+              @pointercancel="onDragEnd"
+              @wheel.prevent="onWheelZoom"
+            >
+              <template v-if="showGhost">
+                <img v-for="(url, i) in ghostLayers" :key="i" :src="url" class="ghost-layer" alt="" />
+              </template>
+              <img
+                :src="editorImg.src"
+                class="align-img"
+                :style="alignImgStyle"
+                alt=""
+                draggable="false"
+              />
+              <!-- 졸라맨 뼈대 오버레이 -->
+              <svg class="skeleton-svg" viewBox="0 0 360 480">
+                <circle
+                  :cx="HEAD_CIRCLE.cx" :cy="HEAD_CIRCLE.cy" :r="HEAD_CIRCLE.r"
+                  class="bone" :class="{ hot: uploadForm.partType === 'HEAD' }"
+                />
+                <line
+                  v-for="(bone, slot) in BONES" :key="slot"
+                  :x1="bone.from[0]" :y1="bone.from[1]"
+                  :x2="bone.to[0]"   :y2="bone.to[1]"
+                  class="bone" :class="{ hot: uploadForm.partType === slot }"
+                />
+                <circle
+                  v-for="(bone, slot) in BONES" :key="'j' + slot"
+                  :cx="bone.from[0]" :cy="bone.from[1]" r="4"
+                  class="joint" :class="{ hot: uploadForm.partType === slot }"
+                />
+                <!-- 선택된 뼈의 관절(시작)/끝 타깃 -->
+                <g v-if="activeBone">
+                  <circle :cx="activeBone.from[0]" :cy="activeBone.from[1]" r="8" class="bone-end start" />
+                  <circle :cx="activeBone.to[0]" :cy="activeBone.to[1]" r="8" class="bone-end tip" />
+                </g>
+              </svg>
+              <!-- 내 그림에 찍은 핀 -->
+              <div
+                v-for="(p, i) in stagePins" :key="'pin' + i"
+                class="pin-dot" :class="i === 0 ? 'start' : 'tip'"
+                :style="{ left: p.x + 'px', top: p.y + 'px' }"
+              />
+            </div>
+            <p class="align-hint" :class="{ hot: pinMode }">{{ alignHint }}</p>
+          </div>
+
+          <div class="upload-fields">
+            <div class="form-group">
+              <label>이미지 파일</label>
+              <input type="file" accept="image/*" @change="onFileChange" />
+              <span class="form-hint">아무 위치/크기로 그린 이미지여도 OK — 직접 맞춰서 올려요</span>
+            </div>
+            <div class="form-group">
+              <label>파츠 이름</label>
+              <input v-model="uploadForm.name" type="text" placeholder="예: 멋진 헬멧" />
+            </div>
+            <div class="form-group">
+              <label>파츠 타입</label>
+              <select v-model="uploadForm.partType">
+                <option v-for="cat in categories" :key="cat.value" :value="cat.value">
+                  {{ cat.icon }} {{ cat.label }}
+                </option>
+              </select>
+            </div>
+
+            <template v-if="editorImg">
+              <button
+                v-if="activeBone"
+                class="btn-pin"
+                :class="{ active: pinMode }"
+                @click="togglePinMode"
+              >
+                {{ pinMode ? '✕ 핀 찍기 취소' : '📌 졸라맨에 맞추기' }}
+              </button>
+              <p v-if="activeBone" class="pin-guide">
+                <span class="dot start"></span> {{ activeBone.label[0] }} →
+                <span class="dot tip"></span> {{ activeBone.label[1] }}
+                순서로 그림 위를 클릭하면 뼈대에 자동으로 맞춰져요
+              </p>
+              <div class="form-group">
+                <label>크기 — {{ Math.round(editor.scale * 100) }}%</label>
+                <input type="range" min="0.05" max="3" step="0.01" v-model.number="editor.scale" />
+              </div>
+              <div class="form-group">
+                <label>회전 — {{ editor.rotation }}°</label>
+                <input type="range" min="-180" max="180" step="1" v-model.number="editor.rotation" />
+              </div>
+              <div class="editor-actions">
+                <button class="btn-mini" @click="fitImage">처음 크기로</button>
+                <button class="btn-mini" @click="fillImage">규격대로 채우기</button>
+                <button v-if="boneOverride" class="btn-mini" @click="boneOverride = null">관절 초기화</button>
+              </div>
+              <label class="ghost-toggle">
+                <input type="checkbox" v-model="showGhost" /> 기본 캐릭터 겹쳐보기
+              </label>
+            </template>
+
+            <p v-if="uploadError" class="error-msg">{{ uploadError }}</p>
+            <div class="modal-actions">
+              <button class="btn-cancel" @click="closeUpload">취소</button>
+              <button class="btn-confirm" :disabled="uploading" @click="handleUpload">
+                {{ uploading ? '업로드 중...' : '추가하기' }}
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -157,10 +252,10 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { useCharacterStore } from '@/stores/characterStore'
 import { useUserStore } from '@/stores/userStore'
-
+import { RIG_SPEC } from '@/game/rigSpec'
 
 const characterStore = useCharacterStore()
 const userStore = useUserStore()
@@ -175,16 +270,263 @@ const categories = [
   { label: '악세서리', value: 'ACCESSORY', icon: '✨' }
 ]
 
+// 기본(베이스) 파츠 — 인게임 리그가 빈 슬롯에 쓰는 그 이미지. 삭제 불가.
+const BASE_PARTS = {
+  HEAD:  { name: '기본 머리',     url: '/character/base/head.png' },
+  BODY:  { name: '기본 몸통',     url: '/character/base/body.png' },
+  ARM_L: { name: '기본 왼팔',     url: '/character/base/left_arm.png' },
+  ARM_R: { name: '기본 오른팔',   url: '/character/base/right_arm.png' },
+  LEG_L: { name: '기본 왼다리',   url: '/character/base/left_leg.png' },
+  LEG_R: { name: '기본 오른다리', url: '/character/base/right_leg.png' }
+  // ACCESSORY: 기본 파츠 없음
+}
+
 const selectedCategory = ref('HEAD')
 const loading = ref(false)
 const saving = ref(false)
 const saveMessage = ref('')
 const saveError = ref(false)
+const pendingDeleteId = ref(null)
+let pendingDeleteTimer = null
 
 const showUploadModal = ref(false)
 const uploading = ref(false)
 const uploadError = ref('')
 const uploadForm = ref({ file: null, name: '', partType: 'HEAD' })
+
+// ── 정렬 에디터 상태 ──────────────────────────
+// 캔버스 좌표계는 표준 규격 360x480. x/y는 업로드 이미지 "중심"의 캔버스 좌표.
+const CANVAS_W = RIG_SPEC.canvasWidth
+const CANVAS_H = RIG_SPEC.canvasHeight
+
+// 졸라맨 뼈대 — from은 rigSpec 관절 피벗(고정), to는 기본 파츠에서 측정한 끝점.
+// 사용자가 그림 위에 [관절, 끝] 핀 2개를 찍으면 이 선분에 자동 정합한다.
+const BONES = {
+  HEAD:  { from: [182, 229], to: [182, 46],  label: ['목(턱 밑)', '정수리'] },
+  BODY:  { from: [182, 229], to: [179, 318], label: ['목', '골반(다리 시작)'] },
+  ARM_L: { from: [162, 231], to: [142, 310], label: ['어깨', '손끝'] },
+  ARM_R: { from: [214, 215], to: [236, 306], label: ['어깨', '손끝'] },
+  LEG_L: { from: [148, 309], to: [133, 424], label: ['골반(다리 시작)', '발끝'] },
+  LEG_R: { from: [210, 326], to: [198, 433], label: ['골반(다리 시작)', '발끝'] }
+  // ACCESSORY: 뼈 없음 — 고스트 보고 자유 배치
+}
+const HEAD_CIRCLE = { cx: 182, cy: 149, r: 85 }
+
+const editorImg = ref(null)   // HTMLImageElement
+const editor = ref({ x: CANVAS_W / 2, y: CANVAS_H / 2, scale: 1, rotation: 0 })
+const showGhost = ref(true)
+const isDragging = ref(false)
+const pinMode = ref(false)
+const pins = ref([])          // 그림 로컬 좌표의 [관절, 끝] 핀
+const boneOverride = ref(null) // 사용자가 옮긴 관절/끝 좌표 { from, to }
+let dragOrigin = null
+let editorObjectUrl = null
+
+const ghostLayers = computed(() =>
+  LAYER_ORDER.map(slot => BASE_PARTS[slot]?.url).filter(Boolean)
+)
+
+const activeBone = computed(() => {
+  const base = BONES[uploadForm.value.partType]
+  if (!base) return null
+  return boneOverride.value ? { ...base, ...boneOverride.value } : base
+})
+
+const alignHint = computed(() => {
+  if (pinMode.value && activeBone.value) {
+    const [a, b] = activeBone.value.label
+    if (pins.value.length === 0) return `① 그림에서 "${a}" 위치를 클릭하세요`
+    return `② 그림에서 "${b}" 위치를 클릭하세요`
+  }
+  if (pins.value.length === 2) return '뼈대에 맞춰졌어요 — 드래그/슬라이더로 미세조정'
+  return '드래그 이동 · 휠 줌 · 🟡/🩷 관절 원도 드래그로 옮길 수 있어요'
+})
+
+// 파츠 타입을 바꾸면 핀/관절 조정 초기화
+watch(() => uploadForm.value.partType, () => {
+  pins.value = []
+  pinMode.value = false
+  boneOverride.value = null
+})
+
+function togglePinMode() {
+  pinMode.value = !pinMode.value
+  pins.value = []
+}
+
+// 스테이지(캔버스) 좌표 ↔ 그림 로컬 좌표 변환
+function stageToImageLocal(sx, sy) {
+  const { x, y, scale, rotation } = editor.value
+  const rad = -rotation * Math.PI / 180
+  const dx = sx - x
+  const dy = sy - y
+  return {
+    x: (dx * Math.cos(rad) - dy * Math.sin(rad)) / scale + editorImg.value.naturalWidth / 2,
+    y: (dx * Math.sin(rad) + dy * Math.cos(rad)) / scale + editorImg.value.naturalHeight / 2
+  }
+}
+function imageLocalToStage(p) {
+  const { x, y, scale, rotation } = editor.value
+  const rad = rotation * Math.PI / 180
+  const dx = (p.x - editorImg.value.naturalWidth / 2) * scale
+  const dy = (p.y - editorImg.value.naturalHeight / 2) * scale
+  return {
+    x: x + dx * Math.cos(rad) - dy * Math.sin(rad),
+    y: y + dx * Math.sin(rad) + dy * Math.cos(rad)
+  }
+}
+
+const stagePins = computed(() =>
+  editorImg.value ? pins.value.map(imageLocalToStage) : []
+)
+
+function placePin(e) {
+  const rect = e.currentTarget.getBoundingClientRect()
+  pins.value.push(stageToImageLocal(e.clientX - rect.left, e.clientY - rect.top))
+  if (pins.value.length === 2) {
+    fitToBone()
+    pinMode.value = false
+  }
+}
+
+// 핀 2개([관절, 끝])를 선택한 뼈 선분에 정합 — 위치/회전/크기 자동 계산
+function fitToBone() {
+  const bone = activeBone.value
+  const img = editorImg.value
+  if (!bone || !img || pins.value.length < 2) return
+  const [p1, p2] = pins.value
+  const vx = p2.x - p1.x
+  const vy = p2.y - p1.y
+  const vlen = Math.hypot(vx, vy)
+  if (vlen < 2) return
+  const bx = bone.to[0] - bone.from[0]
+  const by = bone.to[1] - bone.from[1]
+  const scale = Math.hypot(bx, by) / vlen
+  let rotation = (Math.atan2(by, bx) - Math.atan2(vy, vx)) * 180 / Math.PI
+  rotation = ((rotation + 180) % 360 + 360) % 360 - 180   // [-180, 180] 정규화
+  // 핀 ①(관절)이 뼈 시작점에 오도록 그림 중심 위치 계산
+  const rad = rotation * Math.PI / 180
+  const dx = p1.x - img.naturalWidth / 2
+  const dy = p1.y - img.naturalHeight / 2
+  editor.value = {
+    x: bone.from[0] - scale * (dx * Math.cos(rad) - dy * Math.sin(rad)),
+    y: bone.from[1] - scale * (dx * Math.sin(rad) + dy * Math.cos(rad)),
+    scale,
+    rotation: Math.round(rotation * 10) / 10
+  }
+}
+
+const alignImgStyle = computed(() => {
+  if (!editorImg.value) return {}
+  const { x, y, scale, rotation } = editor.value
+  const w = editorImg.value.naturalWidth
+  const h = editorImg.value.naturalHeight
+  return {
+    width: w + 'px',
+    height: h + 'px',
+    left: (-w / 2) + 'px',
+    top: (-h / 2) + 'px',
+    transform: `translate(${x}px, ${y}px) rotate(${rotation}deg) scale(${scale})`
+  }
+})
+
+function fitImage() {
+  const img = editorImg.value
+  if (!img) return
+  editor.value = {
+    x: CANVAS_W / 2,
+    y: CANVAS_H / 2,
+    scale: Math.min(CANVAS_W / img.naturalWidth, CANVAS_H / img.naturalHeight) * 0.7,
+    rotation: 0
+  }
+}
+
+// 이미 표준 규격(3:4 제자리 배치)으로 만든 이미지용 — 캔버스에 정확히 겹침
+function fillImage() {
+  const img = editorImg.value
+  if (!img) return
+  editor.value = {
+    x: CANVAS_W / 2,
+    y: CANVAS_H / 2,
+    scale: Math.min(CANVAS_W / img.naturalWidth, CANVAS_H / img.naturalHeight),
+    rotation: 0
+  }
+}
+
+function onDragStart(e) {
+  if (!editorImg.value) return
+  if (pinMode.value) { placePin(e); return }
+  const rect = e.currentTarget.getBoundingClientRect()
+  const sx = e.clientX - rect.left
+  const sy = e.clientY - rect.top
+  // 관절/끝 마커 근처면 마커 드래그 (관절 위치 조정)
+  const bone = activeBone.value
+  if (bone) {
+    for (const end of ['from', 'to']) {
+      if (Math.hypot(sx - bone[end][0], sy - bone[end][1]) < 14) {
+        if (!boneOverride.value) {
+          boneOverride.value = { from: [...bone.from], to: [...bone.to] }
+        }
+        isDragging.value = true
+        dragOrigin = { boneEnd: end }
+        e.currentTarget.setPointerCapture(e.pointerId)
+        return
+      }
+    }
+  }
+  isDragging.value = true
+  dragOrigin = { sx: e.clientX, sy: e.clientY, ox: editor.value.x, oy: editor.value.y }
+  e.currentTarget.setPointerCapture(e.pointerId)
+}
+function onDragMove(e) {
+  if (!isDragging.value) return
+  if (dragOrigin?.boneEnd) {
+    const rect = e.currentTarget.getBoundingClientRect()
+    const cx = Math.min(CANVAS_W, Math.max(0, Math.round(e.clientX - rect.left)))
+    const cy = Math.min(CANVAS_H, Math.max(0, Math.round(e.clientY - rect.top)))
+    boneOverride.value = { ...boneOverride.value, [dragOrigin.boneEnd]: [cx, cy] }
+    return
+  }
+  editor.value.x = dragOrigin.ox + (e.clientX - dragOrigin.sx)
+  editor.value.y = dragOrigin.oy + (e.clientY - dragOrigin.sy)
+}
+function onDragEnd() {
+  isDragging.value = false
+  dragOrigin = null
+}
+function onWheelZoom(e) {
+  if (!editorImg.value) return
+  const factor = e.deltaY < 0 ? 1.08 : 1 / 1.08
+  editor.value.scale = Math.min(5, Math.max(0.02, editor.value.scale * factor))
+}
+
+// 에디터 변환을 적용해 표준 규격 고해상도(720x960) PNG로 합성
+async function exportAlignedFile() {
+  const img = editorImg.value
+  const { x, y, scale, rotation } = editor.value
+  const canvas = document.createElement('canvas')
+  canvas.width = CANVAS_W * 2
+  canvas.height = CANVAS_H * 2
+  const ctx = canvas.getContext('2d')
+  ctx.setTransform(2, 0, 0, 2, 0, 0)
+  ctx.translate(x, y)
+  ctx.rotate(rotation * Math.PI / 180)
+  ctx.scale(scale, scale)
+  ctx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2)
+  const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'))
+  return new File([blob], 'part.png', { type: 'image/png' })
+}
+
+function closeUpload() {
+  showUploadModal.value = false
+  uploadError.value = ''
+  uploadForm.value = { file: null, name: '', partType: 'HEAD' }
+  editorImg.value = null
+  pins.value = []
+  pinMode.value = false
+  boneOverride.value = null
+  if (editorObjectUrl) { URL.revokeObjectURL(editorObjectUrl); editorObjectUrl = null }
+}
 
 const currentCategory = computed(() =>
   categories.find(c => c.value === selectedCategory.value)
@@ -212,6 +554,10 @@ function isEquipped(part) {
   return characterStore.preset[slotKey(part.partType)] === part.id
 }
 
+function isMine(part) {
+  return part.creatorId === userStore.user?.id
+}
+
 function getEquippedPart(partType) {
   const partId = characterStore.preset[slotKey(partType)]
   if (!partId) return null
@@ -227,22 +573,41 @@ function unequip(partType) {
   characterStore.preset[slotKey(partType)] = null
 }
 
-// 레이어 순서 (하단 → 상단): 오른팔(뒤) → 몸통 → 오른다리(뒤) → 왼다리(앞) → 왼팔(앞) → 머리 → 악세서리
+async function handleDelete(part) {
+  // 1차 클릭: 확인 대기 → 2차 클릭: 삭제 확정
+  if (pendingDeleteId.value !== part.id) {
+    pendingDeleteId.value = part.id
+    clearTimeout(pendingDeleteTimer)
+    pendingDeleteTimer = setTimeout(() => { pendingDeleteId.value = null }, 2500)
+    return
+  }
+  clearTimeout(pendingDeleteTimer)
+  pendingDeleteId.value = null
+  try {
+    await characterStore.deletePart(part.id)
+  } catch (e) {
+    saveError.value = true
+    saveMessage.value = '삭제 실패: ' + (e.response?.data?.message || e.message)
+    setTimeout(() => { saveMessage.value = '' }, 3000)
+  }
+}
+
+// 레이어 순서 (rigSpec zOrder와 동일, 악세서리는 최상단)
 const LAYER_ORDER = ['ARM_R', 'BODY', 'LEG_R', 'LEG_L', 'ARM_L', 'HEAD', 'ACCESSORY']
 
+// 빈 슬롯은 기본 파츠 이미지로 채워 인게임 모습과 동일하게 합성
 const layeredImages = computed(() => {
   return LAYER_ORDER
     .map(slot => {
       const partId = characterStore.preset[SLOT_KEY_MAP[slot]]
-      if (!partId) return null
-      return characterStore.parts.find(p => p.id === partId)?.imageUrl ?? null
+      if (partId) {
+        return characterStore.parts.find(p => p.id === partId)?.imageUrl
+          ?? BASE_PARTS[slot]?.url ?? null
+      }
+      return BASE_PARTS[slot]?.url ?? null
     })
     .filter(Boolean)
 })
-
-// 하위 호환용
-const equippedImages = computed(() => layeredImages.value)
-const hasEquippedParts = computed(() => layeredImages.value.length > 0)
 
 async function handleSave() {
   saving.value = true
@@ -261,7 +626,20 @@ async function handleSave() {
 }
 
 function onFileChange(e) {
-  uploadForm.value.file = e.target.files[0] || null
+  const file = e.target.files[0] || null
+  uploadForm.value.file = file
+  editorImg.value = null
+  pins.value = []
+  pinMode.value = false
+  if (editorObjectUrl) { URL.revokeObjectURL(editorObjectUrl); editorObjectUrl = null }
+  if (!file) return
+  const img = new Image()
+  img.onload = () => {
+    editorImg.value = img
+    fitImage()
+  }
+  editorObjectUrl = URL.createObjectURL(file)
+  img.src = editorObjectUrl
 }
 
 async function handleUpload() {
@@ -270,17 +648,23 @@ async function handleUpload() {
   if (!uploadForm.value.name.trim()) { uploadError.value = '이름을 입력해주세요.'; return }
   uploading.value = true
   try {
+    // 에디터에서 맞춘 위치/크기/회전을 표준 규격 캔버스에 구워서 업로드
+    const file = editorImg.value ? await exportAlignedFile() : uploadForm.value.file
+    // 관절(피벗) = 뼈 시작점 — 사용자가 옮겼으면 그 좌표가 게임 회전축이 됨
+    const pivot = activeBone.value
+      ? { x: activeBone.value.from[0], y: activeBone.value.from[1] }
+      : null
     const newPart = await characterStore.uploadAndCreatePart(
-      uploadForm.value.file,
+      file,
       uploadForm.value.name.trim(),
       uploadForm.value.partType,
-      0
+      0,
+      pivot
     )
     // 업로드한 파츠 즉시 장착
     characterStore.preset[slotKey(newPart.partType)] = newPart.id
     selectedCategory.value = newPart.partType
-    showUploadModal.value = false
-    uploadForm.value = { file: null, name: '', partType: 'HEAD' }
+    closeUpload()
   } catch (e) {
     uploadError.value = '업로드 실패: ' + (e.response?.data?.message || e.message)
   } finally {
@@ -303,52 +687,99 @@ onMounted(async () => {
 
 <style scoped>
 .character-view {
+  --bg-deep:   #0b0e1c;
+  --bg-panel:  #10142a;
+  --bg-tile:   #161b36;
+  --line:      #232a4d;
+  --violet:    #8b5cf6;
+  --violet-soft: #a78bfa;
+  --cyan:      #22d3ee;
+  --amber:     #fbbf24;
+  --text-dim:  #8b93b8;
+  --font-pixel: 'Galmuri11', 'Galmuri9', sans-serif;
+
   height: 100vh;
-  background: #1a1a2e;
-  color: #fff;
+  color: #e8eaf6;
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  background:
+    radial-gradient(ellipse 80% 50% at 50% -10%, #1d1450 0%, transparent 60%),
+    radial-gradient(ellipse 60% 40% at 85% 110%, #042f3c 0%, transparent 55%),
+    var(--bg-deep);
+  position: relative;
 }
+/* 스캔라인 오버레이 */
+.character-view::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    0deg, rgba(255,255,255,0.018) 0 1px, transparent 1px 3px
+  );
+  z-index: 1;
+}
+.character-view > * { position: relative; z-index: 2; }
 
-/* 헤더 */
+/* ── 헤더 ─────────────────────────────────── */
 .header {
   display: flex;
   align-items: center;
   gap: 16px;
   padding: 12px 20px;
-  background: #16213e;
-  border-bottom: 1px solid #333;
+  background: rgba(10, 13, 28, 0.85);
+  border-bottom: 1px solid var(--line);
   flex-shrink: 0;
 }
-.header h2 { margin: 0; flex: 1; font-size: 1.1rem; text-align: center; }
-.btn-back {
-  padding: 6px 12px;
-  background: #7c3aed;
-  border: none;
-  border-radius: 6px;
+.title {
+  margin: 0; flex: 1;
+  text-align: center;
+  font-family: var(--font-pixel);
+  font-size: 1.05rem;
+  letter-spacing: 0.12em;
   color: #fff;
+  text-shadow: 0 0 14px rgba(139, 92, 246, 0.8), 2px 2px 0 #1d1450;
+}
+.btn-back {
+  padding: 7px 14px;
+  background: var(--bg-tile);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  color: var(--text-dim);
   cursor: pointer;
-  font-size: 0.85rem;
+  font-family: var(--font-pixel);
+  font-size: 0.8rem;
+  white-space: nowrap;
+  transition: all 0.15s;
+}
+.btn-back:hover { border-color: var(--violet); color: #fff; }
+.nickname {
+  font-family: var(--font-pixel);
+  font-size: 0.78rem;
+  color: var(--cyan);
+  background: rgba(34, 211, 238, 0.08);
+  border: 1px solid rgba(34, 211, 238, 0.25);
+  border-radius: 999px;
+  padding: 4px 12px;
   white-space: nowrap;
 }
-.nickname { font-size: 0.85rem; color: #888; white-space: nowrap; }
 
-/* 3단 레이아웃 */
+/* ── 3단 레이아웃 ─────────────────────────── */
 .main-layout {
   display: grid;
-  grid-template-columns: 90px 1fr 280px;
+  grid-template-columns: 96px 1fr 300px;
   flex: 1;
   overflow: hidden;
 }
 
-/* 카테고리 패널 */
+/* ── 카테고리 레일 ────────────────────────── */
 .category-panel {
-  background: #16213e;
-  border-right: 1px solid #333;
+  background: rgba(13, 17, 36, 0.7);
+  border-right: 1px solid var(--line);
   display: flex;
   flex-direction: column;
-  padding: 12px 6px;
+  padding: 14px 8px;
   gap: 6px;
   overflow-y: auto;
 }
@@ -356,40 +787,86 @@ onMounted(async () => {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
-  padding: 10px 4px;
+  gap: 5px;
+  padding: 11px 4px 9px;
   background: transparent;
   border: 1px solid transparent;
-  border-radius: 8px;
-  color: #666;
+  border-radius: 6px;
+  color: #565e84;
   cursor: pointer;
   transition: all 0.15s;
+  position: relative;
 }
-.cat-btn:hover { background: #0f3460; color: #ccc; }
-.cat-btn.active { background: #7c3aed22; border-color: #7c3aed; color: #a78bfa; }
+.cat-btn:hover { background: rgba(139, 92, 246, 0.08); color: #c3c9e8; }
+.cat-btn.active {
+  background: rgba(139, 92, 246, 0.14);
+  border-color: rgba(139, 92, 246, 0.5);
+  color: var(--violet-soft);
+}
+.cat-btn.active::before {
+  content: '';
+  position: absolute;
+  left: -8px; top: 50%;
+  transform: translateY(-50%);
+  width: 3px; height: 60%;
+  background: var(--cyan);
+  border-radius: 0 2px 2px 0;
+  box-shadow: 0 0 8px var(--cyan);
+}
 .cat-icon { font-size: 1.4rem; }
-.cat-label { font-size: 0.65rem; }
+.cat-label { font-family: var(--font-pixel); font-size: 0.62rem; letter-spacing: 0.05em; }
 
-/* 미리보기 패널 */
+/* ── 무대(미리보기) ───────────────────────── */
 .preview-panel {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 20px 16px;
-  border-right: 1px solid #333;
+  padding: 24px 20px 16px;
+  border-right: 1px solid var(--line);
   overflow-y: auto;
-  gap: 12px;
+  gap: 14px;
+}
+.stage {
+  position: relative;
+  width: 240px;
+  flex-shrink: 0;
+  display: flex;
+  justify-content: center;
+  padding: 10px 0 18px;
+}
+.stage-spotlight {
+  position: absolute;
+  top: -10px; left: 50%;
+  transform: translateX(-50%);
+  width: 220px; height: 110%;
+  background: linear-gradient(180deg,
+    rgba(167, 139, 250, 0.14) 0%,
+    rgba(34, 211, 238, 0.05) 55%,
+    transparent 100%);
+  clip-path: polygon(32% 0, 68% 0, 100% 100%, 0 100%);
+  pointer-events: none;
+}
+.stage-floor {
+  position: absolute;
+  bottom: 6px; left: 50%;
+  transform: translateX(-50%);
+  width: 170px; height: 34px;
+  background: radial-gradient(ellipse at center,
+    rgba(139, 92, 246, 0.45) 0%,
+    rgba(34, 211, 238, 0.12) 55%,
+    transparent 72%);
+  filter: blur(2px);
 }
 .preview-box {
-  /* 512:768 = 2:3 비율 */
-  width: 160px;
-  height: 240px;
-  background: #0f3460;
-  border-radius: 16px;
-  border: 2px solid #333;
+  /* 표준 파츠 규격 360x480 = 3:4 */
+  width: 195px;
+  aspect-ratio: 3 / 4;
   position: relative;
-  overflow: hidden;
-  flex-shrink: 0;
+  animation: char-float 3.2s ease-in-out infinite;
+}
+@keyframes char-float {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-7px); }
 }
 .preview-layer {
   position: absolute;
@@ -397,12 +874,13 @@ onMounted(async () => {
   width: 100%;
   height: 100%;
   object-fit: contain;
+  filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.55));
 }
-.dummy-svg { width: 100%; height: 100%; opacity: 0.5; }
 
-/* 장착 요약 */
+/* ── 장착 요약 ────────────────────────────── */
 .equipped-summary {
   width: 100%;
+  max-width: 280px;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -412,41 +890,63 @@ onMounted(async () => {
   align-items: center;
   gap: 8px;
   padding: 6px 10px;
-  background: #0f3460;
-  border-radius: 6px;
+  background: var(--bg-panel);
+  border: 1px solid var(--line);
+  border-radius: 5px;
   cursor: pointer;
-  border: 1px solid transparent;
-  transition: border-color 0.15s;
+  transition: all 0.15s;
 }
-.summary-slot:hover { border-color: #7c3aed44; }
-.summary-slot.filled { border-color: #7c3aed66; }
-.summary-icon { font-size: 0.9rem; }
-.summary-name { font-size: 0.72rem; color: #aaa; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
-.summary-slot.filled .summary-name { color: #c4b5fd; }
+.summary-slot:hover { border-color: rgba(139, 92, 246, 0.45); }
+.summary-slot.active { border-color: var(--violet); background: rgba(139, 92, 246, 0.1); }
+.summary-icon { font-size: 0.85rem; }
+.summary-label {
+  font-family: var(--font-pixel);
+  font-size: 0.66rem;
+  color: var(--text-dim);
+  width: 52px;
+  flex-shrink: 0;
+}
+.summary-name {
+  font-size: 0.72rem;
+  color: #6b7399;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+  text-align: right;
+}
+.summary-slot.custom .summary-name { color: var(--cyan); }
 
+/* ── 저장 버튼 (픽셀 하드섀도) ─────────────── */
 .btn-save {
   width: 100%;
-  padding: 10px;
-  background: #7c3aed;
+  max-width: 280px;
+  padding: 12px;
+  background: linear-gradient(135deg, var(--violet) 0%, #6d28d9 100%);
   border: none;
-  border-radius: 8px;
+  border-radius: 4px;
   color: #fff;
   cursor: pointer;
-  font-size: 0.9rem;
-  font-weight: bold;
+  font-family: var(--font-pixel);
+  font-size: 0.92rem;
+  letter-spacing: 0.1em;
+  box-shadow: 4px 4px 0 #1d1450;
+  transition: all 0.1s;
 }
-.btn-save:hover { background: #6d28d9; }
+.btn-save:hover:not(:disabled) { transform: translate(-1px, -1px); box-shadow: 5px 5px 0 #1d1450; }
+.btn-save:active:not(:disabled) { transform: translate(3px, 3px); box-shadow: 1px 1px 0 #1d1450; }
 .btn-save:disabled { opacity: 0.5; cursor: not-allowed; }
-.save-msg { font-size: 0.8rem; color: #4ade80; text-align: center; margin: 0; }
+.save-msg { font-family: var(--font-pixel); font-size: 0.75rem; color: #4ade80; text-align: center; margin: 0; }
 .save-msg.error { color: #f87171; }
 
-/* 파츠 패널 */
+/* ── 파츠 패널 ────────────────────────────── */
 .parts-panel {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  padding: 14px;
+  padding: 16px 14px;
   gap: 12px;
+  background: rgba(13, 17, 36, 0.45);
 }
 .panel-header {
   display: flex;
@@ -454,33 +954,40 @@ onMounted(async () => {
   justify-content: space-between;
   flex-shrink: 0;
 }
-.panel-header h3 { margin: 0; font-size: 0.9rem; color: #ccc; }
+.panel-header h3 {
+  margin: 0;
+  font-family: var(--font-pixel);
+  font-size: 0.85rem;
+  color: #c3c9e8;
+  letter-spacing: 0.08em;
+}
 .btn-upload {
   padding: 6px 12px;
   background: transparent;
-  border: 1px dashed #7c3aed;
-  border-radius: 6px;
-  color: #a78bfa;
+  border: 1px dashed rgba(139, 92, 246, 0.6);
+  border-radius: 4px;
+  color: var(--violet-soft);
   cursor: pointer;
-  font-size: 0.78rem;
+  font-family: var(--font-pixel);
+  font-size: 0.72rem;
 }
-.btn-upload:hover { background: #7c3aed22; }
+.btn-upload:hover { background: rgba(139, 92, 246, 0.12); border-style: solid; }
 
-.loading-msg { color: #555; font-size: 0.85rem; text-align: center; padding: 24px; }
+.loading-msg { color: #565e84; font-size: 0.85rem; text-align: center; padding: 24px; }
 
 .parts-grid {
   flex: 1;
   overflow-y: auto;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
   gap: 10px;
   align-content: start;
-  padding-right: 4px;
+  padding: 10px 4px 12px 2px;
 }
 
 .empty-msg {
   grid-column: 1 / -1;
-  color: #555;
+  color: #565e84;
   font-size: 0.8rem;
   text-align: center;
   padding: 32px 0;
@@ -489,100 +996,355 @@ onMounted(async () => {
 .link-btn {
   background: none;
   border: none;
-  color: #a78bfa;
+  color: var(--violet-soft);
   cursor: pointer;
   font-size: 0.8rem;
   text-decoration: underline;
 }
 
+/* ── 파츠 카드 ────────────────────────────── */
 .part-card {
-  background: #16213e;
-  border: 2px solid #222;
-  border-radius: 10px;
-  padding: 8px;
+  background: var(--bg-panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 6px 7px;
   text-align: center;
   cursor: pointer;
-  transition: all 0.15s;
+  transition: border-color 0.15s, transform 0.15s, box-shadow 0.15s;
   position: relative;
+  animation: card-rise 0.3s both;
+  animation-delay: calc(var(--i, 0) * 30ms);
 }
-.part-card:hover { border-color: #7c3aed88; transform: translateY(-1px); }
-.part-card.equipped { border-color: #7c3aed; background: #2d1b69; }
-.part-card.unequip-card { border-style: dashed; border-color: #333; color: #555; }
-.part-card.unequip-card.active { border-color: #4ade80; background: #052e16; }
-.part-card.unequip-card:hover { border-color: #4ade8066; }
+@keyframes card-rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.part-card:hover {
+  border-color: rgba(139, 92, 246, 0.7);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+}
+.part-card.equipped {
+  border-color: var(--cyan);
+  box-shadow: 0 0 0 1px var(--cyan), 0 0 14px rgba(34, 211, 238, 0.25);
+}
 
-.part-img {
-  width: 56px; height: 56px;
+.part-img, .part-img-placeholder {
+  width: 100%;
+  aspect-ratio: 3 / 4;
   object-fit: contain;
-  border-radius: 6px;
-  background: #0f3460;
+  border-radius: 5px;
   display: block;
   margin: 0 auto;
+  /* 투명 PNG용 체커보드 */
+  background: conic-gradient(
+    var(--bg-tile) 25%, #131831 0 50%,
+    var(--bg-tile) 0 75%, #131831 0
+  );
+  background-size: 14px 14px;
 }
 .part-img-placeholder {
-  width: 56px; height: 56px;
-  background: #0f3460;
-  border-radius: 6px;
-  margin: 0 auto;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.4rem;
-  color: #334155;
+  font-size: 1.5rem;
+  color: #3a4368;
 }
-.unequip-card .part-img-placeholder { font-size: 1.2rem; }
 
 .part-name {
-  font-size: 0.68rem;
-  color: #999;
-  margin-top: 5px;
+  font-size: 0.66rem;
+  color: #8b93b8;
+  margin-top: 6px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.part-card.equipped .part-name { color: #c4b5fd; }
+.part-card.equipped .part-name { color: var(--cyan); }
+
 .equipped-badge {
   position: absolute;
-  top: 4px; right: 4px;
-  background: #7c3aed;
-  color: #fff;
+  top: -7px; left: 50%;
+  transform: translateX(-50%);
+  background: var(--cyan);
+  color: #06222b;
+  font-family: var(--font-pixel);
   font-size: 0.58rem;
-  border-radius: 4px;
-  padding: 1px 4px;
+  border-radius: 3px;
+  padding: 2px 6px;
+  font-weight: bold;
+  white-space: nowrap;
 }
 
-/* 모달 */
+/* 기본 파츠 카드 */
+.base-tag {
+  position: absolute;
+  top: 4px; left: 4px;
+  background: rgba(251, 191, 36, 0.14);
+  border: 1px solid rgba(251, 191, 36, 0.55);
+  color: var(--amber);
+  font-family: var(--font-pixel);
+  font-size: 0.56rem;
+  border-radius: 3px;
+  padding: 1px 5px;
+  z-index: 1;
+}
+.unequip-card { border-style: dashed; }
+.unequip-card .part-img-placeholder { font-size: 1.2rem; }
+
+/* 삭제 버튼 (내 파츠에 항상 표시, 두 번 클릭으로 확정) */
+.btn-delete {
+  position: absolute;
+  top: 4px; right: 4px;
+  width: 24px; height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(11, 14, 28, 0.9);
+  border: 1px solid #43314d;
+  border-radius: 4px;
+  color: #c98b8b;
+  cursor: pointer;
+  font-size: 0.7rem;
+  opacity: 0.85;
+  transition: all 0.15s;
+  z-index: 1;
+}
+.part-card:hover .btn-delete { opacity: 1; }
+.btn-delete:hover {
+  border-color: #ef4444;
+  color: #fff;
+  background: rgba(239, 68, 68, 0.25);
+  transform: scale(1.1);
+}
+.btn-delete.confirm {
+  opacity: 1;
+  width: auto;
+  padding: 0 6px;
+  background: #ef4444;
+  border-color: #ef4444;
+  color: #fff;
+  font-family: var(--font-pixel);
+  font-size: 0.62rem;
+}
+
+/* ── 모달 ─────────────────────────────────── */
 .modal-overlay {
   position: fixed; inset: 0;
-  background: rgba(0,0,0,0.65);
+  background: rgba(4, 6, 16, 0.75);
+  backdrop-filter: blur(3px);
   display: flex; align-items: center; justify-content: center;
   z-index: 100;
 }
 .modal {
-  background: #16213e;
-  border: 1px solid #333;
-  border-radius: 14px;
+  background: var(--bg-panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
   padding: 28px 32px;
   min-width: 320px;
   max-width: 420px;
   width: 90%;
+  box-shadow: 6px 6px 0 rgba(29, 20, 80, 0.6);
+  max-height: 94vh;
+  overflow-y: auto;
 }
-.modal h3 { margin: 0 0 20px; font-size: 1rem; }
+.modal.wide { max-width: 780px; }
+.upload-body { display: flex; gap: 24px; align-items: flex-start; }
+.upload-fields { flex: 1; min-width: 0; }
+
+/* ── 정렬 에디터 ──────────────────────────── */
+.align-wrap { flex-shrink: 0; }
+.align-stage {
+  width: 360px;
+  height: 480px;
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: grab;
+  touch-action: none;
+  /* 투명 영역 체커보드 */
+  background: conic-gradient(
+    var(--bg-tile) 25%, #131831 0 50%,
+    var(--bg-tile) 0 75%, #131831 0
+  );
+  background-size: 20px 20px;
+}
+.align-stage.grabbing { cursor: grabbing; }
+.ghost-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0.28;
+  pointer-events: none;
+  filter: grayscale(0.4);
+}
+.align-img {
+  position: absolute;
+  transform-origin: center;
+  pointer-events: none;
+  user-select: none;
+  filter: drop-shadow(0 0 1px rgba(34, 211, 238, 0.8));
+}
+/* 졸라맨 뼈대 */
+.skeleton-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 4;
+}
+.bone {
+  stroke: rgba(255, 255, 255, 0.22);
+  stroke-width: 3;
+  stroke-linecap: round;
+  fill: none;
+  transition: stroke 0.15s;
+}
+.bone.hot {
+  stroke: var(--cyan);
+  stroke-width: 4.5;
+  filter: drop-shadow(0 0 5px var(--cyan));
+}
+.joint { fill: rgba(255, 255, 255, 0.38); }
+.joint.hot { fill: var(--cyan); }
+.bone-end { fill: none; stroke-width: 2.5; stroke-dasharray: 3 3; animation: bone-end-spin 4s linear infinite; transform-origin: center; transform-box: fill-box; }
+.bone-end.start { stroke: var(--amber); }
+.bone-end.tip   { stroke: #f472b6; }
+@keyframes bone-end-spin { to { transform: rotate(360deg); } }
+
+/* 그림 위에 찍은 핀 */
+.pin-dot {
+  position: absolute;
+  width: 13px; height: 13px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 6;
+  box-shadow: 0 0 6px rgba(0,0,0,0.7);
+}
+.pin-dot.start { background: var(--amber); }
+.pin-dot.tip   { background: #f472b6; }
+
+.align-stage.pinning { cursor: crosshair; }
+.align-hint.hot { color: var(--cyan); }
+
+/* 핀 모드 버튼/가이드 */
+.btn-pin {
+  width: 100%;
+  padding: 10px;
+  margin-bottom: 8px;
+  background: rgba(34, 211, 238, 0.08);
+  border: 1px solid var(--cyan);
+  border-radius: 4px;
+  color: var(--cyan);
+  cursor: pointer;
+  font-family: var(--font-pixel);
+  font-size: 0.78rem;
+}
+.btn-pin:hover { background: rgba(34, 211, 238, 0.16); }
+.btn-pin.active {
+  background: var(--cyan);
+  color: #06222b;
+  box-shadow: 0 0 12px rgba(34, 211, 238, 0.5);
+}
+.pin-guide {
+  margin: 0 0 12px;
+  font-size: 0.72rem;
+  color: var(--text-dim);
+  line-height: 1.6;
+}
+.pin-guide .dot {
+  display: inline-block;
+  width: 9px; height: 9px;
+  border-radius: 50%;
+  border: 1.5px solid #fff;
+  vertical-align: -1px;
+}
+.pin-guide .dot.start { background: var(--amber); }
+.pin-guide .dot.tip   { background: #f472b6; }
+.align-hint {
+  margin: 8px 0 0;
+  font-size: 0.7rem;
+  color: #565e84;
+  text-align: center;
+}
+
+.editor-actions { display: flex; gap: 8px; margin-bottom: 12px; }
+.btn-mini {
+  flex: 1;
+  padding: 7px 10px;
+  background: var(--bg-tile);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  color: #c3c9e8;
+  cursor: pointer;
+  font-family: var(--font-pixel);
+  font-size: 0.68rem;
+}
+.btn-mini:hover { border-color: var(--violet); color: #fff; }
+.ghost-toggle {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.76rem;
+  color: var(--text-dim);
+  cursor: pointer;
+  margin-bottom: 14px;
+}
+.form-group input[type="range"] {
+  padding: 0;
+  accent-color: var(--violet);
+  background: transparent;
+  border: none;
+}
+.modal h3 {
+  margin: 0 0 20px;
+  font-family: var(--font-pixel);
+  font-size: 0.95rem;
+  letter-spacing: 0.08em;
+}
 .form-group { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
-.form-group label { font-size: 0.78rem; color: #888; }
-.form-hint { font-size: 0.7rem; color: #555; }
+.form-group label { font-family: var(--font-pixel); font-size: 0.72rem; color: var(--text-dim); }
+.form-hint { font-size: 0.7rem; color: #565e84; }
 .form-group input, .form-group select {
-  background: #0f3460;
-  border: 1px solid #333;
-  border-radius: 6px;
+  background: var(--bg-tile);
+  border: 1px solid var(--line);
+  border-radius: 5px;
   color: #fff;
   padding: 8px 10px;
   font-size: 0.85rem;
 }
-.form-group input[type="file"] { padding: 4px; }
+.form-group input:focus, .form-group select:focus {
+  outline: none;
+  border-color: var(--violet);
+}
+.form-group input[type="file"] { padding: 5px; }
 .error-msg { color: #f87171; font-size: 0.8rem; margin-bottom: 10px; }
 .modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 4px; }
-.btn-cancel { padding: 8px 18px; background: #334155; border: none; border-radius: 6px; color: #fff; cursor: pointer; font-size: 0.85rem; }
-.btn-confirm { padding: 8px 20px; background: #7c3aed; border: none; border-radius: 6px; color: #fff; cursor: pointer; font-size: 0.85rem; font-weight: bold; }
+.btn-cancel {
+  padding: 8px 18px;
+  background: var(--bg-tile);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  color: #c3c9e8;
+  cursor: pointer;
+  font-family: var(--font-pixel);
+  font-size: 0.78rem;
+}
+.btn-confirm {
+  padding: 8px 20px;
+  background: var(--violet);
+  border: none;
+  border-radius: 4px;
+  color: #fff;
+  cursor: pointer;
+  font-family: var(--font-pixel);
+  font-size: 0.78rem;
+  box-shadow: 3px 3px 0 #1d1450;
+}
+.btn-confirm:active:not(:disabled) { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #1d1450; }
 .btn-confirm:disabled { opacity: 0.5; cursor: not-allowed; }
 </style>

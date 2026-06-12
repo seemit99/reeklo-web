@@ -45,20 +45,31 @@ export const useCharacterStore = defineStore('character', () => {
     return res.data
   }
 
-  async function uploadAndCreatePart(file, name, partType, price = 0) {
+  async function uploadAndCreatePart(file, name, partType, price = 0, pivot = null) {
     // 1) 파일 업로드
     const formData = new FormData()
     formData.append('file', file)
     const uploadRes = await api.post('/api/uploads', formData, {
       headers: { 'Content-Type': 'multipart/form-data' }
     })
-    // 2) 파츠 생성
+    // 2) 파츠 생성 (pivot = 관절 캔버스 좌표, null이면 rigSpec 기본)
     const partRes = await api.post('/api/parts', {
-      name, partType, imageUrl: uploadRes.data.url, price
+      name, partType, imageUrl: uploadRes.data.url, price,
+      pivotX: pivot ? Math.round(pivot.x) : null,
+      pivotY: pivot ? Math.round(pivot.y) : null
     })
     // 3) 로컬 목록에 즉시 추가
     parts.value.unshift(partRes.data)
     return partRes.data
+  }
+
+  async function deletePart(id) {
+    await api.delete(`/api/parts/${id}`)
+    parts.value = parts.value.filter(p => p.id !== id)
+    // 장착 중이던 슬롯은 기본 파츠(null)로 되돌림
+    for (const key of Object.keys(preset.value)) {
+      if (preset.value[key] === id) preset.value[key] = null
+    }
   }
 
   return {
@@ -67,6 +78,7 @@ export const useCharacterStore = defineStore('character', () => {
     fetchParts,
     fetchPreset,
     savePreset,
-    uploadAndCreatePart
+    uploadAndCreatePart,
+    deletePart
   }
 })
