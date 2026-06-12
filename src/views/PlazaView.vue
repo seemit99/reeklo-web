@@ -507,4 +507,29 @@ async function goLobby() {
 /* 트랜지션 */
 .slide-enter-active, .slide-leave-active { transition: transform 0.25s ease; }
 .slide-enter-from, .slide-leave-to { transform: translateX(100%); }
+
+/* ── 모바일 ── */
+@media (max-width: 600px) {
+  .hud { gap: 8px; padding: 8px 10px; }
+  .hud button { padding: 6px 10px; font-size: 13px; }
+  .plaza-name {
+    font-size: 13px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+  }
+  .user-count { font-size: 12px; white-space: nowrap; }
+  .room-panel { width: min(280px, 85vw); }
+  .room-toggle-btn {
+    bottom: auto;
+    top: 48px;
+    right: 10px;
+    padding: 6px 10px;
+    font-size: 0.78rem;
+  }
+  .connection-status { top: 84px; right: 10px; }
+  .modal { width: calc(100vw - 32px); }
+  .modal input, .modal select { font-size: 16px; } /* iOS 포커스 시 자동 확대 방지 */
+}
 </style>

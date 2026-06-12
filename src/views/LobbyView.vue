@@ -1,7 +1,7 @@
 <template>
   <div class="lobby">
     <header class="header">
-      <h1>GamerSpace</h1>
+      <h1>Reeklo</h1>
       <div class="user-info">
         <span>{{ userStore.user?.nickname }}</span>
         <button @click="$router.push('/character')">🎭 캐릭터</button>
@@ -82,9 +82,20 @@ h1 { color: #7c3aed; }
   padding: 6px 14px; background: #7c3aed; border: none;
   border-radius: 6px; color: #fff; cursor: pointer;
 }
-.content { padding: 24px; flex: 1; }
+.content { padding: 24px; flex: 1; overflow-y: auto; }
 h2 { margin-bottom: 20px; }
 .plaza-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; }
+
+/* ── 모바일 ── */
+@media (max-width: 600px) {
+  .header { padding: 12px 14px; }
+  .header h1 { font-size: 1.2rem; }
+  .user-info { gap: 8px; }
+  .user-info button { padding: 6px 10px; font-size: 13px; }
+  .content { padding: 16px 14px; }
+  .plaza-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .plaza-card { padding: 14px; }
+}
 .plaza-card {
   background: #16213e; padding: 20px; border-radius: 10px;
   cursor: pointer; border: 1px solid #333; transition: all 0.2s;

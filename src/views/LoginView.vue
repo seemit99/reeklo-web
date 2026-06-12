@@ -159,7 +159,7 @@ async function submit() {
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 20px;
   padding: 44px 40px;
-  width: 380px;
+  width: min(380px, calc(100vw - 28px));
   color: #fff;
   z-index: 1;
   box-shadow:
@@ -355,5 +355,11 @@ form { display: flex; flex-direction: column; gap: 12px; }
 @keyframes blink {
   0%, 80%, 100% { opacity: 0; }
   40%           { opacity: 1; }
+}
+
+/* ── 모바일 ── */
+@media (max-width: 480px) {
+  .login-box { padding: 30px 20px; }
+  .login-box input { font-size: 16px; } /* iOS 포커스 시 자동 확대 방지 */
 }
 </style>

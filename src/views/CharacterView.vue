@@ -182,6 +182,7 @@
         <div class="upload-body">
           <!-- 정렬 에디터 — 파일 선택 후 표시 -->
           <div v-if="editorImg" class="align-wrap">
+            <div class="align-scaler">
             <div
               class="align-stage"
               :class="{ grabbing: isDragging, pinning: pinMode }"
@@ -230,6 +231,7 @@
                 class="pin-dot" :class="i === 0 ? 'start' : 'tip'"
                 :style="{ left: p.x + 'px', top: p.y + 'px' }"
               />
+            </div>
             </div>
             <p class="align-hint" :class="{ hot: pinMode }">{{ alignHint }}</p>
           </div>
@@ -481,9 +483,19 @@ const stagePins = computed(() =>
   editorImg.value ? pins.value.map(imageLocalToStage) : []
 )
 
-function placePin(e) {
+// 스테이지가 CSS transform으로 축소(모바일)돼도 포인터 좌표를 360x480 공간으로 정규화
+function stagePoint(e) {
   const rect = e.currentTarget.getBoundingClientRect()
-  pins.value.push(stageToImageLocal(e.clientX - rect.left, e.clientY - rect.top))
+  return {
+    x: (e.clientX - rect.left) * CANVAS_W / rect.width,
+    y: (e.clientY - rect.top) * CANVAS_H / rect.height,
+    k: CANVAS_W / rect.width, // 화면px → 스테이지px 변환 비율 (드래그 delta용)
+  }
+}
+
+function placePin(e) {
+  const pt = stagePoint(e)
+  pins.value.push(stageToImageLocal(pt.x, pt.y))
   if (pins.value.length === 2) {
     fitToBone()
     pinMode.value = false
@@ -557,9 +569,9 @@ function fillImage() {
 function onDragStart(e) {
   if (!editorImg.value) return
   if (pinMode.value) { placePin(e); return }
-  const rect = e.currentTarget.getBoundingClientRect()
-  const sx = e.clientX - rect.left
-  const sy = e.clientY - rect.top
+  const pt = stagePoint(e)
+  const sx = pt.x
+  const sy = pt.y
   // 관절/끝 마커 근처면 마커 드래그 (관절 위치 조정)
   const bone = activeBone.value
   if (bone) {
@@ -576,20 +588,20 @@ function onDragStart(e) {
     }
   }
   isDragging.value = true
-  dragOrigin = { sx: e.clientX, sy: e.clientY, ox: editor.value.x, oy: editor.value.y }
+  dragOrigin = { sx: e.clientX, sy: e.clientY, ox: editor.value.x, oy: editor.value.y, k: pt.k }
   e.currentTarget.setPointerCapture(e.pointerId)
 }
 function onDragMove(e) {
   if (!isDragging.value) return
   if (dragOrigin?.boneEnd) {
-    const rect = e.currentTarget.getBoundingClientRect()
-    const cx = Math.min(CANVAS_W, Math.max(0, Math.round(e.clientX - rect.left)))
-    const cy = Math.min(CANVAS_H, Math.max(0, Math.round(e.clientY - rect.top)))
+    const pt = stagePoint(e)
+    const cx = Math.min(CANVAS_W, Math.max(0, Math.round(pt.x)))
+    const cy = Math.min(CANVAS_H, Math.max(0, Math.round(pt.y)))
     boneOverride.value = { ...boneOverride.value, [dragOrigin.boneEnd]: [cx, cy] }
     return
   }
-  editor.value.x = dragOrigin.ox + (e.clientX - dragOrigin.sx)
-  editor.value.y = dragOrigin.oy + (e.clientY - dragOrigin.sy)
+  editor.value.x = dragOrigin.ox + (e.clientX - dragOrigin.sx) * (dragOrigin.k ?? 1)
+  editor.value.y = dragOrigin.oy + (e.clientY - dragOrigin.sy) * (dragOrigin.k ?? 1)
 }
 function onDragEnd() {
   isDragging.value = false
@@ -817,6 +829,7 @@ onMounted(async () => {
   --font-pixel: 'Galmuri11', 'Galmuri9', sans-serif;
 
   height: 100vh;
+  height: 100dvh; /* 모바일: 주소창/툴바 제외한 실제 보이는 높이 */
   color: #e8eaf6;
   display: flex;
   flex-direction: column;
@@ -1562,4 +1575,64 @@ onMounted(async () => {
 }
 .btn-confirm:active:not(:disabled) { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #1d1450; }
 .btn-confirm:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* ── 정렬 에디터 축소(모바일) — 내부 좌표계는 360x480 유지, 통째로 scale ── */
+.align-wrap { --s: 1; }
+.align-scaler {
+  width: calc(360px * var(--s));
+  height: calc(480px * var(--s));
+  overflow: hidden;
+}
+.align-stage {
+  transform: scale(var(--s));
+  transform-origin: top left;
+}
+
+/* ── 모바일 반응형 ─────────────────────────── */
+@media (max-width: 760px) {
+  .header { padding: 10px 12px; gap: 8px; }
+  .title { font-size: 0.85rem; letter-spacing: 0.05em; }
+
+  /* 3단 그리드 → 세로 스택 (전체 세로 스크롤) */
+  .main-layout {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .category-panel {
+    flex-direction: row;
+    overflow-x: auto;
+    overflow-y: hidden;
+    flex-shrink: 0;
+    border-right: none;
+    border-bottom: 1px solid var(--line);
+    padding: 8px 10px;
+  }
+  .cat-btn { flex: 0 0 auto; min-width: 60px; padding: 8px 6px 10px; }
+  .cat-btn.active::before {
+    left: 50%; top: auto; bottom: 0;
+    transform: translateX(-50%);
+    width: 60%; height: 3px;
+    border-radius: 2px 2px 0 0;
+  }
+  .preview-panel {
+    border-right: none;
+    overflow: visible;
+    flex-shrink: 0;
+    padding: 16px 14px 8px;
+  }
+  .parts-panel { overflow: visible; padding: 12px; }
+  .parts-grid {
+    overflow: visible;
+    grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  }
+
+  /* 업로드 모달: 세로 배치 + 스테이지 화면 폭에 맞춰 축소 */
+  .modal { min-width: 0; width: calc(100vw - 20px); padding: 18px 14px; max-height: 92vh; max-height: 92dvh; }
+  .upload-body { flex-direction: column; align-items: stretch; gap: 14px; }
+  .align-wrap { --s: min(1, calc((100vw - 52px) / 360)); align-self: center; }
+  .upload-fields input,
+  .upload-fields select { font-size: 16px; } /* iOS 포커스 시 자동 확대 방지 */
+}
 </style>
