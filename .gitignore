@@ -32,3 +32,4 @@ public/test-parts/
 # Electron build output
 release/
 out/
+dist-electron/

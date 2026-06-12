@@ -1,7 +1,12 @@
-const { contextBridge } = require('electron')
+const { contextBridge, ipcRenderer } = require('electron')
 
 contextBridge.exposeInMainWorld('electronAPI', {
-  // 시스템 정보 (렌더러에서 데스크톱 앱 여부 판별용)
   platform: process.platform,
-  isElectron: true
+  isElectron: true,
+  // 커스텀 타이틀바 창 제어
+  windowControls: {
+    minimize: () => ipcRenderer.send('window:minimize'),
+    maximizeToggle: () => ipcRenderer.send('window:maximize-toggle'),
+    close: () => ipcRenderer.send('window:close')
+  }
 })

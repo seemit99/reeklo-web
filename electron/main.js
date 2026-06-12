@@ -1,4 +1,4 @@
-const { app, BrowserWindow, session, shell } = require('electron')
+const { app, BrowserWindow, ipcMain, session, shell } = require('electron')
 const path = require('path')
 
 // 패키징 여부로 dev/prod 판별 (NODE_ENV 불필요)
@@ -13,6 +13,7 @@ function createWindow() {
     minWidth: 1024,
     minHeight: 600,
     backgroundColor: '#1a1a2e',
+    frame: false, // Discord식 — 네이티브 타이틀바/메뉴 제거, 창 제어는 웹 타이틀바에서
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -39,6 +40,15 @@ function createWindow() {
 
   return win
 }
+
+// 웹 타이틀바의 창 제어 버튼 IPC
+ipcMain.on('window:minimize', (e) => BrowserWindow.fromWebContents(e.sender)?.minimize())
+ipcMain.on('window:maximize-toggle', (e) => {
+  const win = BrowserWindow.fromWebContents(e.sender)
+  if (!win) return
+  win.isMaximized() ? win.unmaximize() : win.maximize()
+})
+ipcMain.on('window:close', (e) => BrowserWindow.fromWebContents(e.sender)?.close())
 
 app.whenReady().then(() => {
   // 근접 음성용 마이크 권한 자동 허용 (그 외 권한은 거부)

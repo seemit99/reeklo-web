@@ -23,8 +23,9 @@ onMounted(() => {
 
   game = new Phaser.Game({
     type: Phaser.AUTO,
-    width: window.innerWidth,
-    height: window.innerHeight,
+    // 컨테이너 기준 — Electron 타이틀바/모바일 키보드 등으로 뷰 높이가 줄어도 정확히 맞춤
+    width: container.value.clientWidth,
+    height: container.value.clientHeight,
     parent: container.value,
     backgroundColor: '#1a1a2e',
     physics: {
@@ -54,7 +55,9 @@ onUnmounted(() => {
 })
 
 function onResize() {
-  game?.scale.resize(window.innerWidth, window.innerHeight)
+  if (game && container.value) {
+    game.scale.resize(container.value.clientWidth, container.value.clientHeight)
+  }
 }
 
 defineExpose({

@@ -829,7 +829,7 @@ onMounted(async () => {
   --font-pixel: 'Galmuri11', 'Galmuri9', sans-serif;
 
   height: 100vh;
-  height: 100dvh; /* 모바일: 주소창/툴바 제외한 실제 보이는 높이 */
+  height: var(--app-vh, 100dvh); /* 모바일: 실제 보이는 높이, Electron: 타이틀바 제외 */
   color: #e8eaf6;
   display: flex;
   flex-direction: column;

@@ -189,7 +189,7 @@ async function goBack() {
 <style scoped>
 .room-view {
   height: 100vh;
-  height: 100dvh;
+  height: var(--app-vh, 100dvh);
   background: #1a1a2e;
   color: #fff;
   display: flex;
