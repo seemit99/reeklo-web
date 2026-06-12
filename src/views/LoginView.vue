@@ -18,14 +18,44 @@
       <p class="subtitle">게이머들의 2D 소통 공간</p>
 
       <!-- 탭 -->
-      <div class="tabs">
+      <div class="tabs" v-if="mode !== 'forgot'">
         <button :class="{ active: mode === 'login' }" @click="mode = 'login'">로그인</button>
         <button :class="{ active: mode === 'register' }" @click="mode = 'register'">회원가입</button>
         <div class="tab-slider" :class="{ right: mode === 'register' }"></div>
       </div>
 
-      <!-- 폼 -->
-      <form @submit.prevent="submit">
+      <!-- 비밀번호 찾기 -->
+      <form v-if="mode === 'forgot'" @submit.prevent="resetPassword">
+        <p class="forgot-title">비밀번호 찾기</p>
+        <div class="input-wrap">
+          <span class="input-icon">📧</span>
+          <input v-model="form.email" type="email" placeholder="가입한 이메일" required />
+        </div>
+        <button type="button" class="code-btn" :disabled="codeSending" @click="sendResetCode">
+          {{ codeSending ? '발송 중...' : (codeSent ? '인증 코드 재발송' : '인증 코드 발송') }}
+        </button>
+        <template v-if="codeSent">
+          <div class="input-wrap">
+            <span class="input-icon">🔢</span>
+            <input v-model="form.code" type="text" placeholder="메일로 받은 6자리 코드" required />
+          </div>
+          <div class="input-wrap">
+            <span class="input-icon">🔒</span>
+            <input v-model="form.password" type="password" placeholder="새 비밀번호 (6자 이상)" required />
+          </div>
+        </template>
+
+        <p v-if="success" class="msg success">✅ {{ success }}</p>
+        <p v-if="error" class="msg error">⚠️ {{ error }}</p>
+
+        <button v-if="codeSent" type="submit" class="submit-btn" :disabled="loading">
+          비밀번호 재설정
+        </button>
+        <p class="forgot-link"><a @click="switchMode('login')">← 로그인으로 돌아가기</a></p>
+      </form>
+
+      <!-- 로그인/회원가입 폼 -->
+      <form v-else @submit.prevent="submit">
         <template v-if="mode === 'register'">
           <div class="input-wrap">
             <span class="input-icon">👤</span>
@@ -40,6 +70,20 @@
           <span class="input-icon">📧</span>
           <input v-model="form.email" type="email" placeholder="이메일" required />
         </div>
+
+        <!-- 회원가입 이메일 인증 (서버에 메일 발송이 설정된 경우만) -->
+        <template v-if="mode === 'register' && emailVerification">
+          <div class="code-row">
+            <div class="input-wrap code-input">
+              <span class="input-icon">🔢</span>
+              <input v-model="form.code" type="text" placeholder="이메일 인증 코드" required />
+            </div>
+            <button type="button" class="code-btn inline" :disabled="codeSending" @click="sendSignupCode">
+              {{ codeSending ? '발송 중' : (codeSent ? '재발송' : '코드 발송') }}
+            </button>
+          </div>
+        </template>
+
         <div class="input-wrap">
           <span class="input-icon">🔒</span>
           <input v-model="form.password" type="password" placeholder="비밀번호" required />
@@ -52,24 +96,88 @@
           <span v-if="loading" class="loading-dots">처리 중<span>.</span><span>.</span><span>.</span></span>
           <span v-else>{{ mode === 'login' ? '로그인' : '회원가입' }}</span>
         </button>
+
+        <p v-if="mode === 'login'" class="forgot-link">
+          <a @click="switchMode('forgot')">비밀번호를 잊으셨나요?</a>
+        </p>
       </form>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, reactive } from 'vue'
+import { ref, reactive, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/userStore'
+import api from '@/services/api'
 
 const router = useRouter()
 const userStore = useUserStore()
 
-const mode = ref('login')
+const mode = ref('login')   // login | register | forgot
 const loading = ref(false)
 const error = ref('')
 const success = ref('')
-const form = reactive({ username: '', email: '', password: '', nickname: '' })
+const form = reactive({ username: '', email: '', password: '', nickname: '', code: '' })
+
+const emailVerification = ref(false)   // 서버 메일 설정 여부 — 가입 시 인증 코드 요구
+const codeSending = ref(false)
+const codeSent = ref(false)
+
+onMounted(async () => {
+  try {
+    const res = await api.get('/api/auth/email/status')
+    emailVerification.value = !!res.data.data?.emailVerification
+  } catch { /* 서버 구버전이면 인증 없이 가입 */ }
+})
+
+function switchMode(m) {
+  mode.value = m
+  error.value = ''
+  success.value = ''
+  codeSent.value = false
+  form.code = ''
+  form.password = ''
+}
+
+async function sendCode(purpose) {
+  if (!form.email) {
+    error.value = '이메일을 먼저 입력해주세요.'
+    return
+  }
+  codeSending.value = true
+  error.value = ''
+  try {
+    const res = await api.post('/api/auth/email/send-code', { email: form.email, purpose })
+    success.value = res.data.message
+    codeSent.value = true
+  } catch (e) {
+    error.value = e.response?.data?.message || '코드 발송에 실패했습니다.'
+  } finally {
+    codeSending.value = false
+  }
+}
+const sendSignupCode = () => sendCode('SIGNUP')
+const sendResetCode = () => sendCode('RESET')
+
+async function resetPassword() {
+  loading.value = true
+  error.value = ''
+  success.value = ''
+  try {
+    const res = await api.post('/api/auth/password/reset', {
+      email: form.email,
+      code: form.code,
+      newPassword: form.password,
+    })
+    switchMode('login')
+    success.value = res.data.message
+  } catch (e) {
+    error.value = e.response?.data?.message || '재설정에 실패했습니다.'
+  } finally {
+    loading.value = false
+  }
+}
 
 async function submit() {
   loading.value = true
@@ -80,13 +188,15 @@ async function submit() {
       await userStore.login(form.email, form.password)
       router.push('/lobby')
     } else {
-      await userStore.register(form.username, form.email, form.password, form.nickname)
+      await userStore.register(form.username, form.email, form.password, form.nickname, form.code)
       userStore.logout()
       success.value = '회원가입 완료! 로그인해주세요.'
       mode.value = 'login'
       form.username = ''
       form.nickname = ''
       form.password = ''
+      form.code = ''
+      codeSent.value = false
     }
   } catch (e) {
     error.value = e.response?.data?.message || '오류가 발생했습니다.'
@@ -362,4 +472,26 @@ form { display: flex; flex-direction: column; gap: 12px; }
   .login-box { padding: 30px 20px; }
   .login-box input { font-size: 16px; } /* iOS 포커스 시 자동 확대 방지 */
 }
+
+/* ── 이메일 인증 / 비밀번호 찾기 ── */
+.forgot-title { color: #fff; font-weight: bold; text-align: center; margin-bottom: 14px; }
+.forgot-link { text-align: center; margin-top: 12px; }
+.forgot-link a { color: #a78bfa; font-size: 0.82rem; cursor: pointer; }
+.forgot-link a:hover { text-decoration: underline; }
+.code-row { display: flex; gap: 8px; align-items: stretch; }
+.code-row .code-input { flex: 1; }
+.code-btn {
+  width: 100%;
+  background: #16213e;
+  border: 1px solid #7c3aed;
+  border-radius: 10px;
+  color: #a78bfa;
+  padding: 10px;
+  cursor: pointer;
+  font-size: 0.85rem;
+  margin-bottom: 12px;
+}
+.code-btn.inline { width: auto; padding: 0 12px; margin-bottom: 12px; white-space: nowrap; }
+.code-btn:disabled { opacity: 0.5; cursor: default; }
+.code-btn:hover:not(:disabled) { background: #1f2b4d; }
 </style>

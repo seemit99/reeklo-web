@@ -13,7 +13,7 @@ const props = defineProps({
   plazaId:  { type: [String, Number], required: true }
 })
 
-const emit = defineEmits(['positionUpdate', 'proximityEnter', 'proximityLeave', 'sceneReady', 'zoomChange'])
+const emit = defineEmits(['positionUpdate', 'proximityEnter', 'proximityLeave', 'sceneReady', 'zoomChange', 'playerContext'])
 
 const container = ref(null)
 let game = null
@@ -49,6 +49,7 @@ onMounted(() => {
     scene.onProximityEnter  = (uid) => emit('proximityEnter', uid)
     scene.onProximityLeave  = (uid) => emit('proximityLeave', uid)
     scene.onZoomChange      = (z)   => emit('zoomChange', z)
+    scene.onPlayerContext   = (d)   => emit('playerContext', d)
 
     emit('sceneReady', scene)
   })
@@ -79,7 +80,9 @@ defineExpose({
   showChatBubble: (userId, message) =>
     scene?.showChatBubble(userId, message),
   setZoom: (z) =>
-    scene?.setUserZoom(z)
+    scene?.setUserZoom(z),
+  setNicknamesVisible: (v) =>
+    scene?.setNicknamesVisible(v)
 })
 </script>
 

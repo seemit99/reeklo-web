@@ -4,7 +4,9 @@
       <h1>Reeklo</h1>
       <div class="user-info">
         <span>{{ userStore.user?.nickname }}</span>
+        <button @click="goMyPlaza">🏠 내 광장</button>
         <button @click="$router.push('/character')">🎭 캐릭터</button>
+        <button @click="$router.push('/settings')">⚙️ 설정</button>
         <button @click="logout">로그아웃</button>
       </div>
     </header>
@@ -48,6 +50,16 @@ onMounted(async () => {
   }
   await roomStore.fetchPlazas()
 })
+
+// 내 개인 광장 (없으면 서버가 자동 생성)
+async function goMyPlaza() {
+  try {
+    const res = await (await import('@/services/api')).default.get('/api/plazas/me')
+    router.push(`/plaza/${res.data.data.id}`)
+  } catch (e) {
+    enterError.value = '개인 광장 입장에 실패했습니다.'
+  }
+}
 
 async function enterPlaza(id) {
   if (entering.value) return

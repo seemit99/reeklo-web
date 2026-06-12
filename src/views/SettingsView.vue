@@ -1,0 +1,210 @@
+<template>
+  <div class="settings-view">
+    <div class="header">
+      <button @click="$router.back()">← 뒤로</button>
+      <h2>설정</h2>
+    </div>
+
+    <div class="sections">
+      <!-- 음성 -->
+      <section>
+        <h3>🎙️ 음성 채팅</h3>
+        <label class="row">
+          <span>광장 음성 채팅 <small>끄면 다른 유저와 음성이 연결되지 않아요</small></span>
+          <input type="checkbox" :checked="s.voiceEnabled" @change="set('voiceEnabled', $event.target.checked)" />
+        </label>
+        <label class="row">
+          <span>내 마이크 음소거</span>
+          <input type="checkbox" :checked="s.micMuted" @change="set('micMuted', $event.target.checked)" />
+        </label>
+        <label class="row">
+          <span>상대 음성 볼륨 <small>{{ s.voiceVolume }}%</small></span>
+          <input
+            type="range" min="0" max="100" step="5"
+            :value="s.voiceVolume"
+            @input="set('voiceVolume', Number($event.target.value))"
+          />
+        </label>
+      </section>
+
+      <!-- 채팅/표시 -->
+      <section>
+        <h3>💬 채팅 · 표시</h3>
+        <label class="row">
+          <span>머리 위 채팅 말풍선 숨기기</span>
+          <input type="checkbox" :checked="s.hideChatBubbles" @change="set('hideChatBubbles', $event.target.checked)" />
+        </label>
+        <label class="row">
+          <span>캐릭터 닉네임 표시</span>
+          <input type="checkbox" :checked="s.showNicknames" @change="set('showNicknames', $event.target.checked)" />
+        </label>
+        <p class="hint">특정 유저의 채팅 무시는 캐릭터 우클릭 → 차단, 또는 친구 패널의 차단 탭에서 관리해요.</p>
+      </section>
+
+      <!-- 소셜 -->
+      <section>
+        <h3>👥 소셜</h3>
+        <label class="row">
+          <span>친구 요청 받기</span>
+          <select :value="s.friendRequests" @change="set('friendRequests', $event.target.value)">
+            <option value="all">모두에게</option>
+            <option value="none">받지 않음</option>
+          </select>
+        </label>
+        <label class="row">
+          <span>귓속말 허용</span>
+          <select :value="s.whisper" @change="set('whisper', $event.target.value)">
+            <option value="all">모두에게</option>
+            <option value="friends">친구만</option>
+            <option value="none">받지 않음</option>
+          </select>
+        </label>
+        <label class="row">
+          <span>방/파티 초대 무시</span>
+          <input type="checkbox" :checked="s.ignoreInvites" @change="set('ignoreInvites', $event.target.checked)" />
+        </label>
+        <label class="row">
+          <span>친구 접속 알림</span>
+          <input type="checkbox" :checked="s.notifyFriendOnline" @change="set('notifyFriendOnline', $event.target.checked)" />
+        </label>
+      </section>
+
+      <!-- 계정 -->
+      <section>
+        <h3>🔐 계정</h3>
+        <div class="row">
+          <span>비밀번호 변경</span>
+          <button class="btn" @click="showPwChange = !showPwChange">변경</button>
+        </div>
+        <div v-if="showPwChange" class="pw-form">
+          <input v-model="pw.current" type="password" placeholder="현재 비밀번호" />
+          <input v-model="pw.next" type="password" placeholder="새 비밀번호 (6자 이상)" />
+          <input v-model="pw.confirm" type="password" placeholder="새 비밀번호 확인" />
+          <button class="btn primary" @click="changePassword">변경하기</button>
+          <p v-if="pwMessage" class="hint">{{ pwMessage }}</p>
+        </div>
+      </section>
+
+      <p v-if="saved" class="saved">✓ 저장됨 (모든 설정은 계정에 저장돼요)</p>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { computed, ref } from 'vue'
+import api from '@/services/api'
+import { useSettingsStore } from '@/stores/settingsStore'
+
+const settingsStore = useSettingsStore()
+const s = computed(() => settingsStore.settings)
+const saved = ref(false)
+
+const showPwChange = ref(false)
+const pw = ref({ current: '', next: '', confirm: '' })
+const pwMessage = ref('')
+
+async function set(key, value) {
+  await settingsStore.update({ [key]: value })
+  saved.value = true
+  setTimeout(() => { saved.value = false }, 1500)
+}
+
+async function changePassword() {
+  pwMessage.value = ''
+  if (pw.value.next !== pw.value.confirm) {
+    pwMessage.value = '새 비밀번호가 일치하지 않습니다.'
+    return
+  }
+  try {
+    const res = await api.post('/api/auth/password/change', {
+      currentPassword: pw.value.current,
+      newPassword: pw.value.next,
+    })
+    pwMessage.value = res.data.message
+    pw.value = { current: '', next: '', confirm: '' }
+  } catch (e) {
+    pwMessage.value = e.response?.data?.message ?? '변경에 실패했습니다.'
+  }
+}
+</script>
+
+<style scoped>
+.settings-view {
+  min-height: var(--app-vh, 100dvh);
+  background: #1a1a2e;
+  color: #fff;
+  padding: 20px;
+}
+.header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: 560px;
+  margin: 0 auto 20px;
+}
+.header button {
+  background: #16213e;
+  border: 1px solid #444;
+  border-radius: 8px;
+  color: #ccc;
+  padding: 7px 14px;
+  cursor: pointer;
+}
+.header h2 { font-size: 1.2rem; }
+
+.sections {
+  max-width: 560px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+section {
+  background: #16213e;
+  border: 1px solid #2a2a4a;
+  border-radius: 12px;
+  padding: 16px;
+}
+section h3 { font-size: 0.95rem; color: #a78bfa; margin-bottom: 12px; }
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 9px 0;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.row span { display: flex; flex-direction: column; gap: 2px; }
+.row small { color: #777; font-size: 0.75rem; }
+.row input[type='checkbox'] { width: 18px; height: 18px; accent-color: #7c3aed; cursor: pointer; }
+.row input[type='range'] { width: 160px; accent-color: #7c3aed; }
+.row select {
+  background: #0f3460;
+  border: 1px solid #444;
+  border-radius: 6px;
+  color: #fff;
+  padding: 6px 10px;
+  outline: none;
+}
+.hint { color: #666; font-size: 0.78rem; margin-top: 8px; }
+.btn {
+  background: #0f3460;
+  border: 1px solid #444;
+  border-radius: 6px;
+  color: #fff;
+  padding: 6px 14px;
+  cursor: pointer;
+}
+.btn.primary { background: #7c3aed; border-color: #7c3aed; }
+.pw-form { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.pw-form input {
+  background: #0f3460;
+  border: 1px solid #444;
+  border-radius: 6px;
+  color: #fff;
+  padding: 9px 12px;
+  outline: none;
+}
+.saved { text-align: center; color: #22c55e; font-size: 0.85rem; }
+</style>

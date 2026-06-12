@@ -96,9 +96,8 @@ const isOwner = computed(() =>
 onMounted(async () => {
   await roomStore.fetchRoom(roomId)
 
-  if (!socketStore.connected) {
-    socketStore.connect(userStore.token)
-  }
+  // 소켓은 App.vue가 전역으로 관리 — 연결 보장만
+  socketStore.ensureConnected()
 
   const waitConnected = setInterval(async () => {
     if (socketStore.connected) {

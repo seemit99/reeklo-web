@@ -10,7 +10,28 @@
       @proximity-leave="onProximityLeave"
       @scene-ready="onSceneReady"
       @zoom-change="onZoomChange"
+      @player-context="onPlayerContext"
     />
+
+    <!-- 캐릭터 우클릭 메뉴 -->
+    <div
+      v-if="ctxMenu"
+      class="ctx-menu"
+      :style="{ left: ctxMenu.x + 'px', top: ctxMenu.y + 'px' }"
+      @click.stop
+    >
+      <div class="ctx-title">{{ ctxMenu.nickname }}</div>
+      <button v-if="!friendStore.friendIds.has(String(ctxMenu.userId))" @click="ctxAddFriend">
+        ➕ 친구 추가
+      </button>
+      <button @click="ctxWhisper">💬 귓속말</button>
+      <button @click="ctxVisitPlaza">🏠 개인 광장 방문</button>
+      <button
+        v-if="!friendStore.blockedIds.has(String(ctxMenu.userId))"
+        class="danger" @click="ctxBlock"
+      >🚫 차단</button>
+      <button v-else @click="ctxUnblock">차단 해제</button>
+    </div>
 
     <!-- HUD -->
     <div class="hud">
@@ -41,6 +62,7 @@
       </div>
       <button class="zoom-reset" @click="resetZoom">기본값 ({{ Math.round(ZOOM_DEFAULT * 100) }}%)</button>
       <p class="zoom-hint">광장에서 마우스 휠로도 조절돼요</p>
+      <button class="zoom-reset" @click="goSettings">⚙️ 전체 설정 열기</button>
     </div>
 
     <!-- 채팅 패널 -->
@@ -114,6 +136,9 @@ import { useCharacterStore }  from '@/stores/characterStore'
 import webrtcService from '@/services/webrtc'
 import { parseRigPivots, serializeRigPivots } from '@/game/CharacterRig'
 import { ZOOM_MIN, ZOOM_MAX, ZOOM_DEFAULT } from '@/game/display'
+import { useFriendStore } from '@/stores/friendStore'
+import { useSettingsStore } from '@/stores/settingsStore'
+import { inject, watch } from 'vue'
 
 const route  = useRoute()
 const router = useRouter()
@@ -135,6 +160,68 @@ const onlineCount = computed(() => onlineUsers.value.size + 1)  // +나
 const showRooms      = ref(false)
 const showCreateRoom = ref(false)
 const showSettings   = ref(false)
+
+// ── 친구/설정/우클릭 메뉴 ──────────────────────────────
+const friendStore   = useFriendStore()
+const settingsStore = useSettingsStore()
+const friendsPanel  = inject('friendsPanel', ref(null))
+const ctxMenu = ref(null)   // {userId, nickname, x, y}
+
+function onPlayerContext(d) {
+  // 화면 밖으로 안 나가게 살짝 보정
+  ctxMenu.value = {
+    ...d,
+    x: Math.min(d.x, window.innerWidth - 180),
+    y: Math.min(d.y, window.innerHeight - 200),
+  }
+}
+function closeCtx() { ctxMenu.value = null }
+
+async function ctxAddFriend() {
+  try {
+    const res = await friendStore.sendRequest({ targetUserId: Number(ctxMenu.value.userId) })
+    friendStore.toast(res.message)
+  } catch (e) {
+    friendStore.toast(e.response?.data?.message ?? '요청 실패')
+  }
+  closeCtx()
+}
+function ctxWhisper() {
+  friendsPanel.value?.openWhisperWith(ctxMenu.value.userId, ctxMenu.value.nickname)
+  closeCtx()
+}
+async function ctxVisitPlaza() {
+  const targetId = ctxMenu.value.userId
+  closeCtx()
+  try {
+    const res = await (await import('@/services/api')).default.get(`/api/plazas/user/${targetId}`)
+    router.push(`/plaza/${res.data.data.id}`)
+  } catch {
+    friendStore.toast('광장 방문에 실패했습니다.')
+  }
+}
+async function ctxBlock() {
+  try {
+    await friendStore.block(ctxMenu.value.userId)
+    friendStore.toast('차단했습니다. 채팅이 더 이상 보이지 않습니다.')
+  } catch (e) {
+    friendStore.toast(e.response?.data?.message ?? '차단 실패')
+  }
+  closeCtx()
+}
+async function ctxUnblock() {
+  await friendStore.unblock(ctxMenu.value.userId)
+  closeCtx()
+}
+
+function goSettings() {
+  router.push('/settings')
+}
+
+// 설정 변경 → 게임 화면 즉시 반영 (닉네임 표시)
+watch(() => settingsStore.settings.showNicknames, (v) => {
+  phaserRef.value?.setNicknamesVisible(v)
+})
 
 // 화면 줌 — 저장된 값 복원 (슬라이더/휠 어느 쪽으로 바꿔도 동기화·저장됨)
 const savedZoom = parseFloat(localStorage.getItem('plazaZoom'))
@@ -196,9 +283,11 @@ onMounted(async () => {
     characterStore.fetchParts(),
     characterStore.fetchPreset()
   ]).catch(() => {})
-  socketStore.connect(userStore.token)
+  // 소켓은 App.vue가 전역으로 관리 — 여기선 연결 보장만 (새로 connect하면 친구/귓속말 리스너가 끊김)
+  socketStore.ensureConnected()
   offReconnect = socketStore.onReconnect(recoverConnection)
   document.addEventListener('visibilitychange', onVisibilityChange)
+  document.addEventListener('click', closeCtx)
 
   // WebSocket 연결 완료 대기 후 구독
   const waitConnected = setInterval(async () => {
@@ -213,6 +302,7 @@ onMounted(async () => {
 
 onUnmounted(() => {
   document.removeEventListener('visibilitychange', onVisibilityChange)
+  document.removeEventListener('click', closeCtx)
   offReconnect?.()
   // 퇴장 알림 전송 (WebSocket이 인원수 관리)
   if (socketStore.connected) {
@@ -227,7 +317,7 @@ onUnmounted(() => {
   userLeftSub?.unsubscribe()
   rosterSub?.unsubscribe()
   webrtcService.destroy()
-  socketStore.disconnect()
+  // 소켓은 끊지 않음 — 전역(친구/귓속말)이 계속 사용
 })
 
 function subscribeAll() {
@@ -277,9 +367,11 @@ function subscribeAll() {
       const { userId, message, type } = JSON.parse(msg.body)
       // 내 메시지는 전송 시 로컬 에코로 이미 표시했으므로 무시 (중복 방지)
       if (userId === String(userStore.user?.id)) return
+      // 차단한 유저의 채팅 무시
+      if (friendStore.blockedIds.has(String(userId))) return
       const nickname = onlineUsers.value.get(userId) || userId
       chatRef.value?.addMessage(nickname, message, false)
-      phaserRef.value?.showChatBubble(userId, message)
+      if (!settingsStore.settings.hideChatBubbles) phaserRef.value?.showChatBubble(userId, message)
     }
   )
 
@@ -346,7 +438,10 @@ function onSceneReady() {
   const myLayers = [...characterStore.layerOrder]
   const myRig = { ...characterStore.rigPivots }
   // GameScene이 완전히 초기화될 때까지 잠깐 대기
-  setTimeout(() => phaserRef.value?.applyMyCharacterParts(myParts, myLayers, myRig), 300)
+  setTimeout(() => {
+    phaserRef.value?.applyMyCharacterParts(myParts, myLayers, myRig)
+    phaserRef.value?.setNicknamesVisible(settingsStore.settings.showNicknames)
+  }, 300)
 }
 
 // 내 위치 변경 → 서버로 전송
@@ -360,7 +455,7 @@ function onChatSend(message) {
   socketStore.publish(`/app/plaza/${plazaId}/chat`, { message, type: 'global' })
   // 로컬에도 바로 표시
   chatRef.value?.addMessage(myNickname, message, true)
-  phaserRef.value?.showChatBubble('__me__', message)
+  if (!settingsStore.settings.hideChatBubbles) phaserRef.value?.showChatBubble('__me__', message)
 }
 
 // Phase 3: WebRTC 근접 음성 연결
@@ -442,6 +537,40 @@ async function goLobby() {
   color: #a78bfa;
   font-size: 14px;
 }
+
+/* 캐릭터 우클릭 메뉴 */
+.ctx-menu {
+  position: fixed;
+  z-index: 150;
+  background: #16213e;
+  border: 1px solid #444;
+  border-radius: 10px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  min-width: 160px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+.ctx-title {
+  color: #a78bfa;
+  font-weight: bold;
+  font-size: 0.85rem;
+  padding: 6px 10px;
+  border-bottom: 1px solid #333;
+  margin-bottom: 4px;
+}
+.ctx-menu button {
+  background: none;
+  border: none;
+  color: #ddd;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+.ctx-menu button:hover { background: #0f3460; }
+.ctx-menu button.danger { color: #f87171; }
 
 .settings-btn {
   background: none !important;

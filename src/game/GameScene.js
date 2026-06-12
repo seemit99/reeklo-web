@@ -21,8 +21,10 @@ export default class GameScene extends Phaser.Scene {
     this.onProximityEnter = null  // (userId) => void
     this.onProximityLeave = null  // (userId) => void
     this.onZoomChange     = null  // (userZoom) => void
+    this.onPlayerContext  = null  // ({userId, nickname, x, y}) => void — 캐릭터 우클릭
 
     this.userZoom = ZOOM_DEFAULT  // 사용자 체감 배율 (카메라 실제 줌 = userZoom * DPR)
+    this.showNicknames = true
   }
 
   preload() {
@@ -164,6 +166,16 @@ export default class GameScene extends Phaser.Scene {
       const other = new OtherPlayer(this, x, y, userId, nickname || userId)
       this.otherPlayers.set(userId, other)
       other.rig.updateLOD(this.userZoom * DPR)
+      other.nameTag.setVisible(this.showNicknames)
+      // 우클릭 → 컨텍스트 메뉴 (화면 좌표 전달)
+      other.rig.makeInteractive((pointer) => {
+        this.onPlayerContext?.({
+          userId,
+          nickname: other.nameTag.text,
+          x: pointer.event?.clientX ?? 0,
+          y: pointer.event?.clientY ?? 0,
+        })
+      })
       if (rigPivots) other.rig.setPivots(rigPivots)
       if (parts?.length > 0) {
         other.setParts(parts)
@@ -195,6 +207,13 @@ export default class GameScene extends Phaser.Scene {
       this.otherPlayers.get(userId).destroy()
       this.otherPlayers.delete(userId)
     }
+  }
+
+  // 닉네임 표시 토글 (설정)
+  setNicknamesVisible(visible) {
+    this.showNicknames = visible
+    this.player?.nameTag.setVisible(visible)
+    for (const other of this.otherPlayers.values()) other.nameTag.setVisible(visible)
   }
 
   // 채팅 말풍선 표시 (Vue → Scene)

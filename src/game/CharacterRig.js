@@ -1,3 +1,4 @@
+import Phaser from 'phaser'
 import { RIG_SPEC } from './rigSpec'
 
 // DB 파츠 타입 → 리그 슬롯
@@ -159,6 +160,19 @@ export default class CharacterRig {
 
   setPosition(x, y) { this.container.setPosition(x, y) }
   setDepth(d) { this.container.setDepth(d); return this }
+
+  /** 캐릭터 영역 우클릭 콜백 등록 (컨텍스트 메뉴용) */
+  makeInteractive(onRightClick) {
+    const CW = RIG_SPEC.canvasWidth
+    const CH = RIG_SPEC.canvasHeight
+    this.container.setInteractive(
+      new Phaser.Geom.Rectangle(-CW / 2, -CH / 2, CW, CH),
+      Phaser.Geom.Rectangle.Contains
+    )
+    this.container.on('pointerdown', (pointer) => {
+      if (pointer.rightButtonDown()) onRightClick(pointer)
+    })
+  }
 
   setFlipX(flip) {
     if (this.flipped === flip) return
