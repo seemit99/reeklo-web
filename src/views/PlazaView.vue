@@ -111,8 +111,13 @@ let positionSub = null
 let chatSub     = null
 let userJoinSub = null
 let userLeftSub = null
+let rosterSub   = null
 
 onMounted(async () => {
+  // 내 정보가 없으면 먼저 로드 (새로고침/직접 진입 시 join에 userId/nickname이 빠지는 문제 방지)
+  if (!userStore.user) {
+    await userStore.fetchMe().catch(() => {})
+  }
   await roomStore.fetchPlaza(plazaId)
   // 캐릭터 preset + 파츠 사전 로드
   await Promise.all([
@@ -144,12 +149,30 @@ onUnmounted(() => {
   chatSub?.unsubscribe()
   userJoinSub?.unsubscribe()
   userLeftSub?.unsubscribe()
+  rosterSub?.unsubscribe()
   webrtcService.destroy()
   socketStore.disconnect()
 })
 
 function subscribeAll() {
   const id = plazaId
+
+  // 입장 시 서버가 보내주는 기존 접속자 명단 수신 (join 발행 전에 구독해야 함)
+  rosterSub = socketStore.subscribe(
+    `/user/queue/plaza/${id}/roster`,
+    (msg) => {
+      const members = JSON.parse(msg.body)
+      members.forEach(m => {
+        onlineUsers.value.set(m.userId, m.nickname)
+        if (m.parts?.length > 0) userParts.value.set(m.userId, m.parts)
+        // position이 null이면 스폰 지점에 생성됨
+        phaserRef.value?.updateOtherPlayer(
+          m.userId, m.position?.x ?? null, m.position?.y ?? null,
+          m.position?.direction || 'down', m.nickname, m.parts
+        )
+      })
+    }
+  )
 
   // 다른 유저 위치 수신
   positionSub = socketStore.subscribe(
@@ -182,13 +205,14 @@ function subscribeAll() {
     `/topic/plaza/${id}/users`,
     (msg) => {
       const { type, userId, nickname, parts } = JSON.parse(msg.body)
+      if (userId === String(userStore.user?.id)) return  // 내 입장/퇴장 브로드캐스트는 무시
       if (type === 'joined') {
         onlineUsers.value.set(userId, nickname)
         if (parts?.length > 0) {
           userParts.value.set(userId, parts)
-          // 이미 OtherPlayer가 존재하면 바로 파츠 적용
-          phaserRef.value?.setOtherPlayerParts(userId, parts)
         }
+        // 움직이기 전에도 보이도록 스폰 지점에 바로 생성
+        phaserRef.value?.updateOtherPlayer(userId, null, null, 'down', nickname, parts)
       } else if (type === 'left') {
         onlineUsers.value.delete(userId)
         userParts.value.delete(userId)
@@ -207,12 +231,18 @@ function subscribeAll() {
 
 function getMyEquippedParts() {
   const { preset, parts } = characterStore
-  return ['head', 'body', 'arm', 'leg', 'accessory'].flatMap(slot => {
+  // 7슬롯 프리셋 키와 일치해야 함 (armL/armR/legL/legR)
+  return ['head', 'body', 'armL', 'armR', 'legL', 'legR', 'accessory'].flatMap(slot => {
     const partId = preset[`${slot}PartId`]
     if (!partId) return []
     const found = parts.find(p => p.id === partId)
     if (!found?.imageUrl) return []
-    return [{ type: found.partType, url: found.imageUrl }]
+    return [{
+      type: found.partType,
+      url: found.imageUrl,
+      pivotX: found.pivotX ?? null,
+      pivotY: found.pivotY ?? null
+    }]
   })
 }
 
@@ -267,7 +297,12 @@ async function enterRoom(room) {
 }
 
 async function goLobby() {
-  await roomStore.leavePlaza(plazaId)
+  // 인원수 카운터 정리는 실패해도 나가기를 막으면 안 됨 (퇴장 알림은 onUnmounted의 WS leave가 담당)
+  try {
+    await roomStore.leavePlaza(plazaId)
+  } catch (e) {
+    console.warn('[Plaza] leavePlaza 실패 (무시하고 이동):', e)
+  }
   router.push('/lobby')
 }
 </script>

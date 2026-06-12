@@ -37,6 +37,8 @@ class WebRTCService {
   async connect(targetUserId) {
     const uid = String(targetUserId)
     if (this.peers.has(uid)) return
+    // 동시 offer 충돌(glare) 방지: userId가 작은 쪽만 발신, 큰 쪽은 offer 수신으로 연결
+    if (Number(this.myUserId) > Number(uid)) return
 
     const pc = this._createPeer(uid)
     this.peers.set(uid, pc)
@@ -120,7 +122,10 @@ class WebRTCService {
       })
     } else if (type === 'answer') {
       const pc = this.peers.get(uid)
-      if (pc) await pc.setRemoteDescription(JSON.parse(sdp))
+      // offer를 보낸 상태에서만 answer 적용 (중복/지연 answer 무시)
+      if (pc && pc.signalingState === 'have-local-offer') {
+        await pc.setRemoteDescription(JSON.parse(sdp))
+      }
     } else if (type === 'ice') {
       const pc = this.peers.get(uid)
       if (pc) await pc.addIceCandidate(JSON.parse(candidate))
