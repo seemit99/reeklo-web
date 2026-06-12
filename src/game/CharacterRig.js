@@ -7,9 +7,12 @@ const TYPE_TO_SLOT = {
   ARM_L: 'left_arm',
   ARM_R: 'right_arm',
   LEG_L: 'left_leg',
-  LEG_R: 'right_leg'
-  // ACCESSORY: 리그 v1에서는 미지원 (머리 장식용 별도 슬롯 필요)
+  LEG_R: 'right_leg',
+  ACCESSORY: 'accessory'   // 기본 텍스처 없음 — 파츠 적용 시에만 표시, 머리를 따라 움직임
 }
+
+// 기본 레이어 순서 (뒤 → 앞)
+export const DEFAULT_LAYER_ORDER = ['ARM_R', 'BODY', 'LEG_R', 'LEG_L', 'ARM_L', 'HEAD', 'ACCESSORY']
 
 /**
  * 종이인형(퍼펫) 방식 캐릭터 리그.
@@ -37,9 +40,12 @@ export default class CharacterRig {
 
     const CW = RIG_SPEC.canvasWidth
     const CH = RIG_SPEC.canvasHeight
-    for (const slot of RIG_SPEC.zOrder) {
+    for (const slot of [...RIG_SPEC.zOrder, 'accessory']) {
       const pivot = RIG_SPEC.parts[slot].pivot
-      const img = scene.add.image(0, 0, 'base_' + slot)
+      // 악세서리는 기본 파츠가 없음 — 빈 텍스처로 만들어 숨겨두고 파츠 적용 시 표시
+      const img = slot === 'accessory'
+        ? scene.add.image(0, 0, '__DEFAULT').setVisible(false)
+        : scene.add.image(0, 0, 'base_' + slot)
       // origin을 관절 피벗에 두고, 피벗이 캔버스 상 제 위치(컨테이너 중심 기준)에 오도록 배치
       img.setOrigin(pivot.x / CW, pivot.y / CH)
       const px = pivot.x - CW / 2
@@ -50,6 +56,17 @@ export default class CharacterRig {
       this.container.add(img)
     }
     this.container.setScale(scale)
+  }
+
+  /**
+   * 부위별 레이어 순서 적용 (뒤 → 앞 타입 배열, 예: ['HEAD','BODY',...]).
+   * 빠진 슬롯은 기본 순서로 뒤에 보충된다.
+   */
+  setLayerOrder(order) {
+    if (!order?.length) return
+    const valid = order.filter(t => TYPE_TO_SLOT[t])
+    const full = [...valid, ...DEFAULT_LAYER_ORDER.filter(t => !valid.includes(t))]
+    full.forEach(t => this.container.bringToTop(this.images[TYPE_TO_SLOT[t]]))
   }
 
   setPosition(x, y) { this.container.setPosition(x, y) }
@@ -83,12 +100,13 @@ export default class CharacterRig {
     this.images.left_leg.rotation = -legSwing * DEG
     this.images.right_leg.rotation = legSwing * DEG
 
-    // 머리: idle 갸웃 + 걷기 미세 흔들림
+    // 머리: idle 갸웃 + 걷기 미세 흔들림 (악세서리는 머리에 붙어 같이 움직임)
     this.images.head.rotation = (Math.sin(idle * 0.7) * 2.5 * (1 - m) + Math.sin(walk) * 1.2 * m) * DEG
+    this.images.accessory.rotation = this.images.head.rotation
 
-    // 몸통/머리/팔 바운스 (캔버스 좌표 기준, 다리는 고정)
+    // 몸통/머리/팔/악세서리 바운스 (캔버스 좌표 기준, 다리는 고정)
     const bob = Math.abs(Math.sin(walk)) * -7 * m + Math.sin(idle) * -2.5 * (1 - m)
-    for (const slot of ['body', 'head', 'left_arm', 'right_arm']) {
+    for (const slot of ['body', 'head', 'left_arm', 'right_arm', 'accessory']) {
       this.images[slot].y = this.basePos[slot].y + bob
     }
   }
@@ -120,6 +138,7 @@ export default class CharacterRig {
         const img = this.images[slot]
         if (img) {
           img.setTexture(key)
+          img.setVisible(true)        // 악세서리는 기본 숨김 상태에서 표시 전환
           img.setDisplaySize(CW, CH)  // 고해상도 규격(720x960 등)도 동일 좌표계로
           // 파츠별 관절(피벗) 오버라이드 — 없으면 rigSpec 기본값
           const pivot = (p.pivotX != null && p.pivotY != null)
@@ -146,6 +165,7 @@ export default class CharacterRig {
   resetParts() {
     const CW = RIG_SPEC.canvasWidth
     const CH = RIG_SPEC.canvasHeight
+    this.images.accessory.setVisible(false)
     for (const slot of RIG_SPEC.zOrder) {
       const img = this.images[slot]
       img.setTexture('base_' + slot)

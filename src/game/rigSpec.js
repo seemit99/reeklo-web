@@ -55,6 +55,13 @@ export const RIG_SPEC = {
         "y": 229,
         "joint": "neck"
       }
+    },
+    "accessory": {
+      "pivot": {
+        "x": 182,
+        "y": 229,
+        "joint": "neck"
+      }
     }
   }
 }

@@ -101,6 +101,7 @@ const chatRef   = ref(null)
 
 const onlineUsers = ref(new Map())  // userId → nickname
 const userParts   = ref(new Map())  // userId → parts[]
+const userLayers  = ref(new Map())  // userId → layerOrder[]
 const onlineCount = computed(() => onlineUsers.value.size + 1)  // +나
 
 const showRooms      = ref(false)
@@ -165,10 +166,11 @@ function subscribeAll() {
       members.forEach(m => {
         onlineUsers.value.set(m.userId, m.nickname)
         if (m.parts?.length > 0) userParts.value.set(m.userId, m.parts)
+        if (m.layerOrder?.length > 0) userLayers.value.set(m.userId, m.layerOrder)
         // position이 null이면 스폰 지점에 생성됨
         phaserRef.value?.updateOtherPlayer(
           m.userId, m.position?.x ?? null, m.position?.y ?? null,
-          m.position?.direction || 'down', m.nickname, m.parts
+          m.position?.direction || 'down', m.nickname, m.parts, m.layerOrder
         )
       })
     }
@@ -183,7 +185,8 @@ function subscribeAll() {
       phaserRef.value?.updateOtherPlayer(
         userId, position.x, position.y, position.direction,
         onlineUsers.value.get(userId),
-        userParts.value.get(userId)
+        userParts.value.get(userId),
+        userLayers.value.get(userId)
       )
     }
   )
@@ -204,28 +207,33 @@ function subscribeAll() {
   userJoinSub = socketStore.subscribe(
     `/topic/plaza/${id}/users`,
     (msg) => {
-      const { type, userId, nickname, parts } = JSON.parse(msg.body)
+      const { type, userId, nickname, parts, layerOrder } = JSON.parse(msg.body)
       if (userId === String(userStore.user?.id)) return  // 내 입장/퇴장 브로드캐스트는 무시
       if (type === 'joined') {
         onlineUsers.value.set(userId, nickname)
         if (parts?.length > 0) {
           userParts.value.set(userId, parts)
         }
+        if (layerOrder?.length > 0) {
+          userLayers.value.set(userId, layerOrder)
+        }
         // 움직이기 전에도 보이도록 스폰 지점에 바로 생성
-        phaserRef.value?.updateOtherPlayer(userId, null, null, 'down', nickname, parts)
+        phaserRef.value?.updateOtherPlayer(userId, null, null, 'down', nickname, parts, layerOrder)
       } else if (type === 'left') {
         onlineUsers.value.delete(userId)
         userParts.value.delete(userId)
+        userLayers.value.delete(userId)
         phaserRef.value?.removeOtherPlayer(userId)
       }
     }
   )
 
-  // 입장 알림 전송 (캐릭터 파츠 포함)
+  // 입장 알림 전송 (캐릭터 파츠 + 레이어 순서 포함)
   socketStore.publish(`/app/plaza/${id}/join`, {
-    userId:   String(userStore.user?.id),
-    nickname: userStore.user?.nickname,
-    parts:    getMyEquippedParts()
+    userId:     String(userStore.user?.id),
+    nickname:   userStore.user?.nickname,
+    parts:      getMyEquippedParts(),
+    layerOrder: [...characterStore.layerOrder]
   })
 }
 
@@ -247,12 +255,11 @@ function getMyEquippedParts() {
 }
 
 function onSceneReady() {
-  // 씬 준비 완료 후 내 캐릭터 파츠 적용
+  // 씬 준비 완료 후 내 캐릭터 파츠 + 레이어 순서 적용
   const myParts = getMyEquippedParts()
-  if (myParts.length > 0) {
-    // GameScene이 완전히 초기화될 때까지 잠깐 대기
-    setTimeout(() => phaserRef.value?.applyMyCharacterParts(myParts), 300)
-  }
+  const myLayers = [...characterStore.layerOrder]
+  // GameScene이 완전히 초기화될 때까지 잠깐 대기
+  setTimeout(() => phaserRef.value?.applyMyCharacterParts(myParts, myLayers), 300)
 }
 
 // 내 위치 변경 → 서버로 전송

@@ -51,6 +51,18 @@
           </div>
         </div>
 
+        <!-- 부위별 레이어 순서 -->
+        <div class="layer-panel">
+          <div class="layer-title">레이어 순서 <span class="layer-hint">(위 = 앞)</span></div>
+          <div v-for="(slot, i) in layersFrontFirst" :key="slot" class="layer-row">
+            <span class="layer-name">{{ catMeta(slot).icon }} {{ catMeta(slot).label }}</span>
+            <span class="layer-btns">
+              <button :disabled="i === 0" @click="moveLayer(slot, 1)">▲</button>
+              <button :disabled="i === layersFrontFirst.length - 1" @click="moveLayer(slot, -1)">▼</button>
+            </span>
+          </div>
+        </div>
+
         <button class="btn-save" :disabled="saving" @click="handleSave">
           {{ saving ? '저장 중...' : '저장하기' }}
         </button>
@@ -592,12 +604,12 @@ async function handleDelete(part) {
   }
 }
 
-// 레이어 순서 (rigSpec zOrder와 동일, 악세서리는 최상단)
+// 기본 레이어 순서 (고스트 표시용 — 미리보기는 사용자 순서를 따름)
 const LAYER_ORDER = ['ARM_R', 'BODY', 'LEG_R', 'LEG_L', 'ARM_L', 'HEAD', 'ACCESSORY']
 
-// 빈 슬롯은 기본 파츠 이미지로 채워 인게임 모습과 동일하게 합성
+// 빈 슬롯은 기본 파츠 이미지로 채워 인게임 모습과 동일하게 합성 (사용자 레이어 순서 반영)
 const layeredImages = computed(() => {
-  return LAYER_ORDER
+  return characterStore.layerOrder
     .map(slot => {
       const partId = characterStore.preset[SLOT_KEY_MAP[slot]]
       if (partId) {
@@ -608,6 +620,23 @@ const layeredImages = computed(() => {
     })
     .filter(Boolean)
 })
+
+// ── 레이어 순서 UI ────────────────────────────
+const layersFrontFirst = computed(() => [...characterStore.layerOrder].reverse())
+
+function catMeta(type) {
+  return categories.find(c => c.value === type)
+}
+
+// dir +1 = 앞으로(배열 뒤쪽), -1 = 뒤로
+function moveLayer(slot, dir) {
+  const arr = [...characterStore.layerOrder]
+  const i = arr.indexOf(slot)
+  const j = i + dir
+  if (i < 0 || j < 0 || j >= arr.length) return
+  ;[arr[i], arr[j]] = [arr[j], arr[i]]
+  characterStore.layerOrder = arr
+}
 
 async function handleSave() {
   saving.value = true
@@ -916,6 +945,47 @@ onMounted(async () => {
   text-align: right;
 }
 .summary-slot.custom .summary-name { color: var(--cyan); }
+
+/* ── 레이어 순서 패널 ─────────────────────── */
+.layer-panel {
+  width: 100%;
+  max-width: 280px;
+  background: var(--bg-panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 8px 10px;
+}
+.layer-title {
+  font-family: var(--font-pixel);
+  font-size: 0.7rem;
+  color: #c3c9e8;
+  margin-bottom: 6px;
+  letter-spacing: 0.06em;
+}
+.layer-hint { color: #565e84; font-size: 0.62rem; }
+.layer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 3px 2px;
+  border-bottom: 1px dashed rgba(255, 255, 255, 0.05);
+}
+.layer-row:last-child { border-bottom: none; }
+.layer-name { font-size: 0.72rem; color: var(--text-dim); }
+.layer-btns { display: flex; gap: 4px; }
+.layer-btns button {
+  width: 22px; height: 18px;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--bg-tile);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  color: #8b93b8;
+  cursor: pointer;
+  font-size: 0.55rem;
+  padding: 0;
+}
+.layer-btns button:hover:not(:disabled) { border-color: var(--violet); color: #fff; }
+.layer-btns button:disabled { opacity: 0.25; cursor: default; }
 
 /* ── 저장 버튼 (픽셀 하드섀도) ─────────────── */
 .btn-save {

@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import api from '@/services/api'
+import { DEFAULT_LAYER_ORDER } from '@/game/CharacterRig'
 
 export const useCharacterStore = defineStore('character', () => {
   // 현재 편집 중인 프리셋
@@ -13,6 +14,16 @@ export const useCharacterStore = defineStore('character', () => {
     legRPartId:      null,
     accessoryPartId: null
   })
+
+  // 부위별 레이어 순서 (뒤 → 앞)
+  const layerOrder = ref([...DEFAULT_LAYER_ORDER])
+
+  // CSV → 배열 (유효 슬롯만, 빠진 슬롯은 기본 순서로 보충)
+  function parseLayerOrder(csv) {
+    if (!csv) return [...DEFAULT_LAYER_ORDER]
+    const arr = csv.split(',').map(s => s.trim()).filter(t => DEFAULT_LAYER_ORDER.includes(t))
+    return [...arr, ...DEFAULT_LAYER_ORDER.filter(t => !arr.includes(t))]
+  }
 
   // 서버에서 가져온 전체 파츠 목록
   const parts = ref([])
@@ -36,12 +47,16 @@ export const useCharacterStore = defineStore('character', () => {
         legRPartId:      res.data.legRPartId      ?? null,
         accessoryPartId: res.data.accessoryPartId ?? null
       }
+      layerOrder.value = parseLayerOrder(res.data.layerOrder)
     }
     return preset.value
   }
 
   async function savePreset(presetData) {
-    const res = await api.put('/api/character/preset', presetData)
+    const res = await api.put('/api/character/preset', {
+      ...presetData,
+      layerOrder: layerOrder.value.join(',')
+    })
     return res.data
   }
 
@@ -75,6 +90,7 @@ export const useCharacterStore = defineStore('character', () => {
   return {
     preset,
     parts,
+    layerOrder,
     fetchParts,
     fetchPreset,
     savePreset,
