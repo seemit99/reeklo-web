@@ -115,6 +115,27 @@ let chatSub     = null
 let userJoinSub = null
 let userLeftSub = null
 let rosterSub   = null
+let offReconnect = null
+
+// 재연결 시: 죽은 구독 정리 → 다른 플레이어 제거 → 재구독 + 재입장
+async function recoverConnection() {
+  ;[positionSub, chatSub, userJoinSub, userLeftSub, rosterSub].forEach((s) => {
+    try { s?.unsubscribe() } catch { /* 이미 죽은 구독 */ }
+  })
+  for (const id of onlineUsers.value.keys()) phaserRef.value?.removeOtherPlayer(id)
+  onlineUsers.value.clear()
+  userParts.value.clear()
+  userLayers.value.clear()
+  userRigs.value.clear()
+  subscribeAll()
+  webrtcService.destroy()
+  await webrtcService.init(socketStore, userStore.user?.id)
+}
+
+// 모바일 백그라운드/화면 잠금 복귀 시 즉시 재연결
+function onVisibilityChange() {
+  if (document.visibilityState === 'visible') socketStore.ensureConnected()
+}
 
 onMounted(async () => {
   // 내 정보가 없으면 먼저 로드 (새로고침/직접 진입 시 join에 userId/nickname이 빠지는 문제 방지)
@@ -128,6 +149,8 @@ onMounted(async () => {
     characterStore.fetchPreset()
   ]).catch(() => {})
   socketStore.connect(userStore.token)
+  offReconnect = socketStore.onReconnect(recoverConnection)
+  document.addEventListener('visibilitychange', onVisibilityChange)
 
   // WebSocket 연결 완료 대기 후 구독
   const waitConnected = setInterval(async () => {
@@ -141,6 +164,8 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
+  document.removeEventListener('visibilitychange', onVisibilityChange)
+  offReconnect?.()
   // 퇴장 알림 전송 (WebSocket이 인원수 관리)
   if (socketStore.connected) {
     socketStore.publish(`/app/plaza/${plazaId}/leave`, {

@@ -55,6 +55,9 @@ export default class GameScene extends Phaser.Scene {
       right: Phaser.Input.Keyboard.KeyCodes.D
     })
 
+    // 터치/마우스 홀드 이동 — 캔버스 우클릭 메뉴 방지
+    this.input.mouse?.disableContextMenu()
+
     this.proximityDetector.onEnter = (userId) => this.onProximityEnter?.(userId)
     this.proximityDetector.onLeave = (userId) => this.onProximityLeave?.(userId)
   }
@@ -75,7 +78,15 @@ export default class GameScene extends Phaser.Scene {
       }
     }
 
-    this.player.update(this.cursors, this.wasd, delta, typing)
+    // 터치/마우스 홀드 이동: 누르고 있는 동안 포인터 방향으로 이동 (모바일 대응)
+    let moveTarget = null
+    const pointer = this.input.activePointer
+    if (!typing && pointer.isDown) {
+      pointer.updateWorldPoint(this.cameras.main)
+      moveTarget = { x: pointer.worldX, y: pointer.worldY }
+    }
+
+    this.player.update(this.cursors, this.wasd, delta, typing, moveTarget)
 
     for (const other of this.otherPlayers.values()) {
       other.update(delta)

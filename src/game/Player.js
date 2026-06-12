@@ -41,7 +41,7 @@ export default class Player {
     this.rig.applyParts(parts)
   }
 
-  update(cursors, wasd, delta = 16, frozen = false) {
+  update(cursors, wasd, delta = 16, frozen = false, moveTarget = null) {
     const body = this.sprite.body
     let vx = 0
     let vy = 0
@@ -68,6 +68,20 @@ export default class Player {
     if (vx !== 0 && vy !== 0) {
       vx *= 0.707
       vy *= 0.707
+    }
+
+    // 키 입력이 없을 때 터치/마우스 홀드 이동 — 포인터 방향으로 (벡터는 이미 정규화)
+    if (!frozen && vx === 0 && vy === 0 && moveTarget) {
+      const dx = moveTarget.x - this.sprite.x
+      const dy = moveTarget.y - this.sprite.y
+      const dist = Math.hypot(dx, dy)
+      if (dist > 8) {  // 캐릭터 바로 위를 누르면 정지 (떨림 방지)
+        vx = (dx / dist) * this.speed
+        vy = (dy / dist) * this.speed
+        // 좌우 반전은 수평 성분이 충분할 때만 변경
+        if (vx < -10) this.direction = 'left'
+        else if (vx > 10) this.direction = 'right'
+      }
     }
 
     body.setVelocity(vx, vy)
