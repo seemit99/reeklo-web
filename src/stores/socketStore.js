@@ -1,46 +1,63 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import { Client } from '@stomp/stompjs'
-import SockJS from 'sockjs-client'
+import { io } from 'socket.io-client'
+import { toSubscribeEvent, toEmit } from '@/services/socketProtocol'
+
+// VITE_WS_URL이 '.../ws' 형태(STOMP 시절)여도 동작하도록 base URL만 추출
+function wsBase() {
+  const url = import.meta.env.VITE_WS_URL || import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080'
+  return url.replace(/\/ws\/?$/, '')
+}
 
 export const useSocketStore = defineStore('socket', () => {
-  const client = ref(null)
+  const client = ref(null)       // Socket.IO socket (기존 STOMP client 자리)
   const connected = ref(false)
 
   let wasConnected = false
   let reconnectHandlers = []
 
   function connect(token) {
-    client.value = new Client({
-      webSocketFactory: () => new SockJS(`${import.meta.env.VITE_WS_URL || 'http://localhost:8080/ws'}`),
-      connectHeaders: {
-        Authorization: `Bearer ${token}`
-      },
-      reconnectDelay: 3000,
-      onConnect: () => {
-        connected.value = true
-        console.log('WebSocket 연결됨')
-        // 재연결이면 죽은 구독을 살릴 수 없으므로 등록된 핸들러로 재구독/재입장
-        if (wasConnected) {
-          reconnectHandlers.forEach((fn) => {
-            try { fn() } catch (e) { console.error('reconnect handler 실패', e) }
-          })
-        }
-        wasConnected = true
-      },
-      onDisconnect: () => {
-        connected.value = false
-        console.log('WebSocket 연결 해제됨')
-      },
-      onWebSocketClose: () => {
-        connected.value = false
-      }
+    // 기존 소켓이 있으면 정리 후 새로 연결 (토큰 갱신 대응)
+    if (client.value) {
+      client.value.removeAllListeners()
+      client.value.disconnect()
+    }
+
+    const socket = io(wsBase(), {
+      path: '/ws',
+      auth: { token },
+      reconnectionDelay: 2000,
+      reconnectionDelayMax: 5000,
     })
-    client.value.activate()
+
+    socket.on('connect', () => {
+      connected.value = true
+      console.log('WebSocket 연결됨')
+      // 재연결이면 광장 재입장 등 등록된 복구 핸들러 호출
+      if (wasConnected) {
+        reconnectHandlers.forEach((fn) => {
+          try { fn() } catch (e) { console.error('reconnect handler 실패', e) }
+        })
+      }
+      wasConnected = true
+    })
+
+    socket.on('disconnect', () => {
+      connected.value = false
+      console.log('WebSocket 연결 해제됨')
+    })
+
+    socket.on('connect_error', (e) => {
+      console.warn('WebSocket 연결 실패:', e.message)
+    })
+
+    client.value = socket
   }
 
   function disconnect() {
-    client.value?.deactivate()
+    client.value?.removeAllListeners()
+    client.value?.disconnect()
+    client.value = null
     connected.value = false
     wasConnected = false
     reconnectHandlers = []
@@ -52,19 +69,31 @@ export const useSocketStore = defineStore('socket', () => {
     return () => { reconnectHandlers = reconnectHandlers.filter((f) => f !== fn) }
   }
 
-  // 백그라운드 복귀 등에서 끊겨 있으면 즉시 재연결 시도 (기본 재시도는 3초 주기)
-  async function ensureConnected() {
-    if (connected.value || !client.value) return
-    try { await client.value.deactivate() } catch { /* ignore */ }
-    client.value.activate()
+  // 백그라운드 복귀 등에서 끊겨 있으면 즉시 재연결 시도
+  function ensureConnected() {
+    if (!connected.value) client.value?.connect()
   }
 
+  // 기존 STOMP 인터페이스 유지: 콜백은 { body: JSON문자열 }을 받음
   function subscribe(destination, callback) {
-    return client.value?.subscribe(destination, callback)
+    const socket = client.value
+    const event = toSubscribeEvent(destination)
+    if (!socket || !event) {
+      if (!event) console.warn('알 수 없는 구독 destination:', destination)
+      return { unsubscribe() {} }
+    }
+    const handler = (data) => callback({ body: JSON.stringify(data) })
+    socket.on(event, handler)
+    return { unsubscribe: () => socket.off(event, handler) }
   }
 
   function publish(destination, body) {
-    client.value?.publish({ destination, body: JSON.stringify(body) })
+    const mapped = toEmit(destination, body)
+    if (!mapped) {
+      console.warn('알 수 없는 발행 destination:', destination)
+      return
+    }
+    client.value?.emit(mapped[0], mapped[1])
   }
 
   return { client, connected, connect, disconnect, subscribe, publish, onReconnect, ensureConnected }
