@@ -50,6 +50,8 @@ export default class CharacterRig {
     this.images = {}
     this.basePos = {}
     this.customPivots = {}   // 사용자 뼈대 조정값 {HEAD:{x,y},...}
+    this.slotKey = {}        // 슬롯별 현재 논리 텍스처 키 (LOD 접미사 제외)
+    this._camZoom = 1        // 마지막으로 전달받은 카메라 줌 (LOD 선택용)
     this.t = 0
     this.moveAmount = 0   // 0=idle ↔ 1=walk (부드러운 전환)
     this.flipped = false
@@ -69,9 +71,56 @@ export default class CharacterRig {
       img.setPosition(px, py)
       this.images[slot] = img
       this.basePos[slot] = { x: px, y: py }
+      if (slot !== 'accessory') this.slotKey[slot] = 'base_' + slot
       this.container.add(img)
     }
     this.container.setScale(scale)
+  }
+
+  /**
+   * 고품질 사전 축소본(LOD) 생성 — WebGL 선형 필터는 큰 배율 축소에서 계단/뭉개짐이 심하다
+   * (NPOT 텍스처라 밉맵 불가). level: 1=1/2, 2=1/4 크기.
+   */
+  static _ensureLod(scene, key, level) {
+    const lodKey = `${key}_lod${level}`
+    if (scene.textures.exists(lodKey)) return lodKey
+    if (!scene.textures.exists(key)) return null
+    const src = scene.textures.get(key).getSourceImage()
+    if (!src?.width) return null
+    let cur = src
+    for (let i = 0; i < level; i++) {   // 절반씩 단계 축소 — 한 번에 줄이는 것보다 품질이 좋다
+      const c = document.createElement('canvas')
+      c.width = Math.max(1, Math.round(cur.width / 2))
+      c.height = Math.max(1, Math.round(cur.height / 2))
+      const ctx = c.getContext('2d')
+      ctx.imageSmoothingEnabled = true
+      ctx.imageSmoothingQuality = 'high'
+      ctx.drawImage(cur, 0, 0, c.width, c.height)
+      cur = c
+    }
+    scene.textures.addCanvas(lodKey, cur)
+    return lodKey
+  }
+
+  /**
+   * 카메라 줌에 맞는 LOD 텍스처 적용. 화면 샘플링 배율이 0.5~1.0 사이가 되는 단계를 고른다.
+   * camZoom 생략 시 마지막 값으로 재적용 (파츠 교체 후 호출용).
+   */
+  updateLOD(camZoom) {
+    if (camZoom != null) this._camZoom = camZoom
+    const eff = this.baseScale * this._camZoom
+    if (!(eff > 0)) return
+    const level = Math.max(0, Math.min(2, Math.floor(Math.log2(1 / eff))))
+    const CW = RIG_SPEC.canvasWidth
+    const CH = RIG_SPEC.canvasHeight
+    for (const [slot, key] of Object.entries(this.slotKey)) {
+      const img = this.images[slot]
+      const want = (level > 0 && CharacterRig._ensureLod(this.scene, key, level)) || key
+      if (img && img.texture.key !== want) {
+        img.setTexture(want)
+        img.setDisplaySize(CW, CH)   // LOD 크기와 무관하게 동일 좌표계 유지
+      }
+    }
   }
 
   /** 슬롯 관절(피벗) 재적용 — origin/배치/바운스 기준점을 함께 갱신 */
@@ -126,7 +175,7 @@ export default class CharacterRig {
     const tSec = this.t / 1000
     const DEG = Math.PI / 180
 
-    const walk = tSec * 11          // 걷기 스윙 주기
+    const walk = tSec * 7           // 걷기 스윙 주기
     const idle = tSec * 2.2         // idle 주기
 
     // 팔: 걷기 스윙(좌우 반대 위상) + idle 살랑임
@@ -179,6 +228,7 @@ export default class CharacterRig {
           img.setTexture(key)
           img.setVisible(true)        // 악세서리는 기본 숨김 상태에서 표시 전환
           img.setDisplaySize(CW, CH)  // 고해상도 규격(720x960 등)도 동일 좌표계로
+          this.slotKey[slot] = key
           // 관절 우선순위: 파츠 자체 피벗 > 사용자 뼈대 조정 > rigSpec 기본
           const pivot = (p.pivotX != null && p.pivotY != null)
             ? { x: p.pivotX, y: p.pivotY }
@@ -186,6 +236,7 @@ export default class CharacterRig {
           this._applyPivot(slot, pivot)
         }
       })
+      this.updateLOD()   // 새 텍스처에 현재 줌 LOD 재적용
     }
     const needLoad = valid.filter(p => !this.scene.textures.exists(texKey(p.url)))
     if (needLoad.length > 0) {
@@ -201,9 +252,11 @@ export default class CharacterRig {
     const CW = RIG_SPEC.canvasWidth
     const CH = RIG_SPEC.canvasHeight
     this.images.accessory.setVisible(false)
+    delete this.slotKey.accessory
     for (const slot of RIG_SPEC.zOrder) {
       const img = this.images[slot]
       img.setTexture('base_' + slot)
+      this.slotKey[slot] = 'base_' + slot
       // 커스텀 피벗 적용분 원복
       const pivot = RIG_SPEC.parts[slot].pivot
       img.setOrigin(pivot.x / CW, pivot.y / CH)
@@ -212,6 +265,7 @@ export default class CharacterRig {
       img.setPosition(px, py)
       this.basePos[slot] = { x: px, y: py }
     }
+    this.updateLOD()
   }
 
   destroy() {

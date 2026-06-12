@@ -1,4 +1,6 @@
+import Phaser from 'phaser'
 import CharacterRig from './CharacterRig'
+import { TEXT_RESOLUTION } from './display'
 
 export default class Player {
   constructor(scene, x, y, nickname = '나') {
@@ -21,7 +23,8 @@ export default class Player {
       fontSize: '12px',
       color: '#ffffff',
       backgroundColor: '#00000088',
-      padding: { x: 4, y: 2 }
+      padding: { x: 4, y: 2 },
+      resolution: TEXT_RESOLUTION   // 카메라 줌으로 확대돼도 선명하게
     }).setOrigin(0.5).setDepth(20)
 
     // 채팅 말풍선 (숨김 상태, 항상 최상단)
@@ -30,10 +33,24 @@ export default class Player {
       color: '#ffffff',
       backgroundColor: '#7c3aedcc',
       padding: { x: 8, y: 4 },
-      wordWrap: { width: 160 }
+      wordWrap: { width: 160 },
+      resolution: TEXT_RESOLUTION
     }).setOrigin(0.5).setVisible(false).setDepth(21)
 
     this.bubbleTimer = null
+
+    // 리그/닉네임 위치 동기화는 물리 스텝이 끝난 뒤(postupdate)에 해야 함 —
+    // update()에서 하면 한 프레임 전 위치에 그려져 카메라와 어긋나 떨려 보인다 (줌이 클수록 증폭)
+    scene.events.on(Phaser.Scenes.Events.POST_UPDATE, this.syncVisuals, this)
+  }
+
+  // 물리 확정 위치로 그림 요소들 이동
+  syncVisuals() {
+    const x = this.sprite.x
+    const y = this.sprite.y
+    this.rig.setPosition(x, y)
+    this.nameTag.setPosition(x, y - 38)
+    this.bubbleText.setPosition(x, y - 62)
   }
 
   // 커스텀 파츠 적용 (표준 규격 360x480 이미지 → 리그 슬롯 교체)
@@ -91,14 +108,9 @@ export default class Player {
       this.hasMoved = true
     }
 
-    const x = this.sprite.x
-    const y = this.sprite.y
-    this.rig.setPosition(x, y)
-    // 기본 원화가 왼쪽을 보고 있으므로 오른쪽 이동 시 반전
+    // 기본 원화가 왼쪽을 보고 있으므로 오른쪽 이동 시 반전 (위치 동기화는 syncVisuals에서)
     this.rig.setFlipX(this.direction === 'right')
     this.rig.update(delta, this.isMoving)
-    this.nameTag.setPosition(x, y - 38)
-    this.bubbleText.setPosition(x, y - 62)
   }
 
   showChat(message) {
@@ -114,6 +126,7 @@ export default class Player {
   }
 
   destroy() {
+    this.scene.events.off(Phaser.Scenes.Events.POST_UPDATE, this.syncVisuals, this)
     this.rig.destroy()
     this.sprite.destroy()
     this.nameTag.destroy()

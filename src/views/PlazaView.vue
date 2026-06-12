@@ -9,6 +9,7 @@
       @proximity-enter="onProximityEnter"
       @proximity-leave="onProximityLeave"
       @scene-ready="onSceneReady"
+      @zoom-change="onZoomChange"
     />
 
     <!-- HUD -->
@@ -16,6 +17,30 @@
       <button @click="goLobby">← 나가기</button>
       <span class="plaza-name">{{ roomStore.currentPlaza?.name }}</span>
       <span class="user-count">👤 {{ onlineCount }}명</span>
+      <button class="settings-btn" title="화면 설정" @click="showSettings = !showSettings">⚙️</button>
+    </div>
+
+    <!-- 화면 설정 패널 (줌은 마우스 휠로도 조절 가능) -->
+    <div v-if="showSettings" class="settings-panel">
+      <div class="settings-header">
+        <h4>화면 설정</h4>
+        <button @click="showSettings = false">✕</button>
+      </div>
+      <label class="zoom-label">
+        화면 크기 <span class="zoom-value">{{ Math.round(zoomLevel * 100) }}%</span>
+      </label>
+      <div class="zoom-row">
+        <button class="zoom-step" @click="stepZoom(-0.1)">−</button>
+        <input
+          type="range"
+          :min="ZOOM_MIN" :max="ZOOM_MAX" step="0.05"
+          v-model.number="zoomLevel"
+          @input="applyZoom"
+        />
+        <button class="zoom-step" @click="stepZoom(0.1)">+</button>
+      </div>
+      <button class="zoom-reset" @click="resetZoom">기본값 ({{ Math.round(ZOOM_DEFAULT * 100) }}%)</button>
+      <p class="zoom-hint">광장에서 마우스 휠로도 조절돼요</p>
     </div>
 
     <!-- 채팅 패널 -->
@@ -88,6 +113,7 @@ import { useSocketStore }     from '@/stores/socketStore'
 import { useCharacterStore }  from '@/stores/characterStore'
 import webrtcService from '@/services/webrtc'
 import { parseRigPivots, serializeRigPivots } from '@/game/CharacterRig'
+import { ZOOM_MIN, ZOOM_MAX, ZOOM_DEFAULT } from '@/game/display'
 
 const route  = useRoute()
 const router = useRouter()
@@ -108,6 +134,28 @@ const onlineCount = computed(() => onlineUsers.value.size + 1)  // +나
 
 const showRooms      = ref(false)
 const showCreateRoom = ref(false)
+const showSettings   = ref(false)
+
+// 화면 줌 — 저장된 값 복원 (슬라이더/휠 어느 쪽으로 바꿔도 동기화·저장됨)
+const savedZoom = parseFloat(localStorage.getItem('plazaZoom'))
+const zoomLevel = ref(isFinite(savedZoom) ? savedZoom : ZOOM_DEFAULT)
+
+function applyZoom() {
+  phaserRef.value?.setZoom(zoomLevel.value)
+}
+function stepZoom(delta) {
+  zoomLevel.value = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoomLevel.value + delta))
+  applyZoom()
+}
+function resetZoom() {
+  zoomLevel.value = ZOOM_DEFAULT
+  applyZoom()
+}
+// Scene에서 확정된 줌(휠 조작 포함) 수신 → 슬라이더 동기화 + 저장
+function onZoomChange(z) {
+  zoomLevel.value = Math.round(z * 100) / 100
+  localStorage.setItem('plazaZoom', String(zoomLevel.value))
+}
 const newRoom = ref({ title: '', roomType: 'GENERAL', isPrivate: false, password: '' })
 
 let positionSub = null
@@ -291,6 +339,8 @@ function getMyEquippedParts() {
 }
 
 function onSceneReady() {
+  // 저장해둔 화면 줌 복원 (create 전이면 Scene이 값을 보관했다가 적용)
+  applyZoom()
   // 씬 준비 완료 후 내 캐릭터 파츠 + 레이어 순서 + 뼈대 조정값 적용
   const myParts = getMyEquippedParts()
   const myLayers = [...characterStore.layerOrder]
@@ -392,6 +442,77 @@ async function goLobby() {
   color: #a78bfa;
   font-size: 14px;
 }
+
+.settings-btn {
+  background: none !important;
+  border: none;
+  font-size: 18px;
+  padding: 4px 6px !important;
+  cursor: pointer;
+}
+
+/* 화면 설정 패널 */
+.settings-panel {
+  position: absolute;
+  top: 48px;
+  right: 16px;
+  width: 230px;
+  background: #16213e;
+  border: 1px solid #333;
+  border-radius: 10px;
+  padding: 14px;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.settings-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.settings-header h4 { color: #fff; font-size: 0.95rem; }
+.settings-header button {
+  background: none; border: none; color: #888; cursor: pointer; font-size: 1rem;
+}
+.zoom-label {
+  color: #ccc;
+  font-size: 0.85rem;
+  display: flex;
+  justify-content: space-between;
+}
+.zoom-value { color: #a78bfa; font-weight: bold; }
+.zoom-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.zoom-row input[type='range'] {
+  flex: 1;
+  accent-color: #7c3aed;
+}
+.zoom-step {
+  width: 26px; height: 26px;
+  background: #0f3460;
+  border: 1px solid #333;
+  border-radius: 6px;
+  color: #fff;
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+}
+.zoom-step:hover { border-color: #7c3aed; }
+.zoom-reset {
+  padding: 6px;
+  background: #0f3460;
+  border: 1px solid #333;
+  border-radius: 6px;
+  color: #a78bfa;
+  cursor: pointer;
+  font-size: 0.8rem;
+}
+.zoom-reset:hover { border-color: #7c3aed; }
+.zoom-hint { color: #666; font-size: 0.75rem; text-align: center; }
 
 .connection-status {
   position: absolute;
@@ -529,6 +650,7 @@ async function goLobby() {
     font-size: 0.78rem;
   }
   .connection-status { top: 84px; right: 10px; }
+  .settings-panel { top: 104px; right: 10px; width: min(230px, 85vw); }
   .modal { width: calc(100vw - 32px); }
   .modal input, .modal select { font-size: 16px; } /* iOS 포커스 시 자동 확대 방지 */
 }

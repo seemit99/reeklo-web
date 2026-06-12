@@ -1,4 +1,5 @@
 import CharacterRig from './CharacterRig'
+import { TEXT_RESOLUTION } from './display'
 
 export default class OtherPlayer {
   constructor(scene, x, y, userId, nickname = '???') {
@@ -16,7 +17,8 @@ export default class OtherPlayer {
       fontSize: '12px',
       color: '#ffcc88',
       backgroundColor: '#00000088',
-      padding: { x: 4, y: 2 }
+      padding: { x: 4, y: 2 },
+      resolution: TEXT_RESOLUTION   // 카메라 줌으로 확대돼도 선명하게
     }).setOrigin(0.5).setDepth(20)
 
     // 채팅 말풍선 (항상 최상단)
@@ -25,7 +27,8 @@ export default class OtherPlayer {
       color: '#ffffff',
       backgroundColor: '#e67e22cc',
       padding: { x: 8, y: 4 },
-      wordWrap: { width: 160 }
+      wordWrap: { width: 160 },
+      resolution: TEXT_RESOLUTION
     }).setOrigin(0.5).setVisible(false).setDepth(21)
 
     this.bubbleTimer = null

@@ -4,6 +4,7 @@ import OtherPlayer from './OtherPlayer'
 import MapManager from './MapManager'
 import ProximityDetector from './ProximityDetector'
 import CharacterRig from './CharacterRig'
+import { DPR, ZOOM_MIN, ZOOM_MAX, ZOOM_DEFAULT } from './display'
 
 export default class GameScene extends Phaser.Scene {
   constructor() {
@@ -19,6 +20,9 @@ export default class GameScene extends Phaser.Scene {
     this.onPositionUpdate = null  // ({ x, y, direction }) => void
     this.onProximityEnter = null  // (userId) => void
     this.onProximityLeave = null  // (userId) => void
+    this.onZoomChange     = null  // (userZoom) => void
+
+    this.userZoom = ZOOM_DEFAULT  // 사용자 체감 배율 (카메라 실제 줌 = userZoom * DPR)
   }
 
   preload() {
@@ -36,6 +40,8 @@ export default class GameScene extends Phaser.Scene {
 
     this.mapManager = new MapManager(this)
     const { worldWidth, worldHeight } = this.mapManager.create()
+    this.worldWidth = worldWidth
+    this.worldHeight = worldHeight
 
     const spawn = this.mapManager.getSpawnPoint()
     this.player = new Player(this, spawn.x, spawn.y, nickname)
@@ -44,8 +50,14 @@ export default class GameScene extends Phaser.Scene {
     if (this.pendingLayerOrder) this.player.rig.setLayerOrder(this.pendingLayerOrder)
 
     this.cameras.main.setBounds(0, 0, worldWidth, worldHeight)
-    this.cameras.main.startFollow(this.player.sprite, true, 0.1, 0.1)
-    this.cameras.main.setZoom(1.4)
+    // roundPixels=false: 줌이 높을 때 1월드픽셀 반올림이 화면에서 수 픽셀씩 튀는 것 방지 (서브픽셀 스크롤)
+    this.cameras.main.startFollow(this.player.sprite, false, 0.1, 0.1)
+    this.setUserZoom(this.userZoom)
+
+    // 마우스 휠로 줌 조절
+    this.input.on('wheel', (pointer, gameObjects, deltaX, deltaY) => {
+      this.setUserZoom(this.userZoom * (deltaY > 0 ? 0.9 : 1.1))
+    })
 
     this.cursors = this.input.keyboard.createCursorKeys()
     this.wasd = this.input.keyboard.addKeys({
@@ -104,6 +116,32 @@ export default class GameScene extends Phaser.Scene {
     this.proximityDetector.update(this.player, this.otherPlayers)
   }
 
+  /**
+   * 화면 줌 설정 (휠/설정 슬라이더 공용). create 전 호출이면 값만 보관 후 create에서 적용.
+   * 월드(맵)가 화면보다 작아 보이지 않는 선까지만 축소를 허용한다.
+   */
+  setUserZoom(zoom) {
+    if (!isFinite(zoom)) return this.userZoom
+    if (!this.worldWidth || !this.cameras?.main) {
+      this.userZoom = Phaser.Math.Clamp(zoom, ZOOM_MIN, ZOOM_MAX)
+      return this.userZoom
+    }
+    // 캔버스는 물리 픽셀(DPR 배) 크기 — CSS 픽셀 기준 뷰포트가 월드를 넘지 않게 최소 줌 계산
+    const minZoom = Math.max(
+      ZOOM_MIN,
+      (this.scale.width / DPR) / this.worldWidth,
+      (this.scale.height / DPR) / this.worldHeight
+    )
+    this.userZoom = Phaser.Math.Clamp(zoom, minZoom, ZOOM_MAX)
+    const camZoom = this.userZoom * DPR
+    this.cameras.main.setZoom(camZoom)
+    // 줌에 맞는 캐릭터 LOD 텍스처 적용 (축소 시 계단/뭉개짐 방지)
+    this.player?.rig.updateLOD(camZoom)
+    for (const other of this.otherPlayers.values()) other.rig.updateLOD(camZoom)
+    this.onZoomChange?.(this.userZoom)
+    return this.userZoom
+  }
+
   // 내 캐릭터 파츠/레이어 순서/뼈대 적용 (Vue → Scene) — create 전에 호출되면 보관 후 적용
   applyCharacterParts(parts, layerOrder = null, rigPivots = null) {
     this.pendingParts = parts
@@ -125,6 +163,7 @@ export default class GameScene extends Phaser.Scene {
       }
       const other = new OtherPlayer(this, x, y, userId, nickname || userId)
       this.otherPlayers.set(userId, other)
+      other.rig.updateLOD(this.userZoom * DPR)
       if (rigPivots) other.rig.setPivots(rigPivots)
       if (parts?.length > 0) {
         other.setParts(parts)

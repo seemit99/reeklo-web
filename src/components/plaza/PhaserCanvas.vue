@@ -6,13 +6,14 @@
 import { ref, onMounted, onUnmounted } from 'vue'
 import Phaser from 'phaser'
 import GameScene from '@/game/GameScene'
+import { DPR } from '@/game/display'
 
 const props = defineProps({
   nickname: { type: String, default: '나' },
   plazaId:  { type: [String, Number], required: true }
 })
 
-const emit = defineEmits(['positionUpdate', 'proximityEnter', 'proximityLeave', 'sceneReady'])
+const emit = defineEmits(['positionUpdate', 'proximityEnter', 'proximityLeave', 'sceneReady', 'zoomChange'])
 
 const container = ref(null)
 let game = null
@@ -24,13 +25,18 @@ onMounted(() => {
   game = new Phaser.Game({
     type: Phaser.AUTO,
     // 컨테이너 기준 — Electron 타이틀바/모바일 키보드 등으로 뷰 높이가 줄어도 정확히 맞춤
-    width: container.value.clientWidth,
-    height: container.value.clientHeight,
+    // Retina 대응: 물리 픽셀 크기로 렌더하고 CSS(zoom)로 원래 크기로 표시 (카메라 줌이 DPR을 보상)
+    width: container.value.clientWidth * DPR,
+    height: container.value.clientHeight * DPR,
+    zoom: 1 / DPR,
     parent: container.value,
     backgroundColor: '#1a1a2e',
+    render: { antialias: true },
     physics: {
       default: 'arcade',
-      arcade: { debug: false }
+      // fixedStep:false — 고정 60Hz 스텝은 120Hz(ProMotion) 화면에서 두 프레임당 한 번만 움직여
+      // 드드득거림. 렌더 프레임에 맞춰 가변 스텝으로 (단순 속도 이동이라 안전)
+      arcade: { debug: false, fixedStep: false }
     },
     scene: gameScene
   })
@@ -42,6 +48,7 @@ onMounted(() => {
     scene.onPositionUpdate  = (pos) => emit('positionUpdate', pos)
     scene.onProximityEnter  = (uid) => emit('proximityEnter', uid)
     scene.onProximityLeave  = (uid) => emit('proximityLeave', uid)
+    scene.onZoomChange      = (z)   => emit('zoomChange', z)
 
     emit('sceneReady', scene)
   })
@@ -56,7 +63,7 @@ onUnmounted(() => {
 
 function onResize() {
   if (game && container.value) {
-    game.scale.resize(container.value.clientWidth, container.value.clientHeight)
+    game.scale.resize(container.value.clientWidth * DPR, container.value.clientHeight * DPR)
   }
 }
 
@@ -70,7 +77,9 @@ defineExpose({
   removeOtherPlayer: (userId) =>
     scene?.removeOtherPlayer(userId),
   showChatBubble: (userId, message) =>
-    scene?.showChatBubble(userId, message)
+    scene?.showChatBubble(userId, message),
+  setZoom: (z) =>
+    scene?.setUserZoom(z)
 })
 </script>
 
