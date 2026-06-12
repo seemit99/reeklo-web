@@ -36,7 +36,7 @@ onMounted(() => {
 
   game.events.once('ready', () => {
     scene = game.scene.getScene('GameScene')
-    scene.scene.start('GameScene', { nickname: props.nickname })
+    scene.setNickname(props.nickname)
 
     scene.onPositionUpdate  = (pos) => emit('positionUpdate', pos)
     scene.onProximityEnter  = (uid) => emit('proximityEnter', uid)

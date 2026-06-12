@@ -26,6 +26,9 @@ Thumbs.db
 # Test / sample assets (large binary files)
 public/test-parts/
 
+# 캐릭터 원본/파이프라인 중간 산출물 (대용량 — 런타임 에셋은 public/character/base만 사용)
+/character/
+
 # Electron build output
 release/
 out/

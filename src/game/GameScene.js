@@ -3,6 +3,7 @@ import Player from './Player'
 import OtherPlayer from './OtherPlayer'
 import MapManager from './MapManager'
 import ProximityDetector from './ProximityDetector'
+import CharacterRig from './CharacterRig'
 
 export default class GameScene extends Phaser.Scene {
   constructor() {
@@ -20,16 +21,25 @@ export default class GameScene extends Phaser.Scene {
     this.onProximityLeave = null  // (userId) => void
   }
 
-  preload() {}
+  preload() {
+    CharacterRig.preload(this)
+  }
+
+  // 씬 시작 전/후 언제 호출돼도 동작 (PhaserCanvas가 ready 시점에 주입)
+  setNickname(nickname) {
+    this.pendingNickname = nickname
+    this.player?.nameTag.setText(nickname)
+  }
 
   create(data) {
-    const nickname = data?.nickname || '나'
+    const nickname = this.pendingNickname || data?.nickname || '나'
 
     this.mapManager = new MapManager(this)
     const { worldWidth, worldHeight } = this.mapManager.create()
 
     const spawn = this.mapManager.getSpawnPoint()
     this.player = new Player(this, spawn.x, spawn.y, nickname)
+    if (this.pendingParts) this.player.setParts(this.pendingParts)
 
     this.cameras.main.setBounds(0, 0, worldWidth, worldHeight)
     this.cameras.main.startFollow(this.player.sprite, true, 0.1, 0.1)
@@ -50,7 +60,11 @@ export default class GameScene extends Phaser.Scene {
   update(time, delta) {
     if (!this.player) return
 
-    this.player.update(this.cursors, this.wasd)
+    this.player.update(this.cursors, this.wasd, delta)
+
+    for (const other of this.otherPlayers.values()) {
+      other.update(delta)
+    }
 
     this.positionTimer += delta
     if (this.positionTimer >= this.POSITION_INTERVAL) {
@@ -64,21 +78,38 @@ export default class GameScene extends Phaser.Scene {
     this.proximityDetector.update(this.player, this.otherPlayers)
   }
 
-  // 내 캐릭터 파츠 적용 (Vue → Scene)
+  // 내 캐릭터 파츠 적용 (Vue → Scene) — create 전에 호출되면 보관 후 적용
   applyCharacterParts(parts) {
+    this.pendingParts = parts
     this.player?.setParts(parts)
   }
 
   // 다른 유저 위치 업데이트 (Vue → Scene)
+  // x/y가 null이면 아직 움직이지 않은 유저 → 스폰 지점에 생성
   updateOtherPlayer(userId, x, y, direction, nickname, parts) {
     if (!this.otherPlayers.has(userId)) {
+      if (x == null || y == null) {
+        const spawn = this.mapManager.getSpawnPoint()
+        x = spawn.x
+        y = spawn.y
+      }
       const other = new OtherPlayer(this, x, y, userId, nickname || userId)
       this.otherPlayers.set(userId, other)
       if (parts?.length > 0) {
         other.setParts(parts)
       }
     } else {
-      this.otherPlayers.get(userId).moveTo(x, y, direction)
+      const other = this.otherPlayers.get(userId)
+      if (x != null && y != null) {
+        other.moveTo(x, y, direction)
+      }
+      // 뒤늦게 닉네임/파츠를 알게 된 경우 반영 (userId 폴백 → 실제 닉네임)
+      if (nickname && other.nameTag.text !== nickname) {
+        other.setNickname(nickname)
+      }
+      if (parts?.length > 0 && !other.hasCustomParts) {
+        other.setParts(parts)
+      }
     }
   }
 

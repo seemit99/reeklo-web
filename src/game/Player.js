@@ -1,87 +1,47 @@
+import CharacterRig from './CharacterRig'
+
 export default class Player {
   constructor(scene, x, y, nickname = '나') {
     this.scene = scene
     this.speed = 180
     this.direction = 'down'
     this.hasMoved = false
-    this.positionThrottle = 0
-    this.partImages = []
+    this.isMoving = false
 
-    // 캐릭터 몸체 (원) — physics body
-    this.sprite = scene.add.circle(x, y, 18, 0x7c3aed)
+    // physics body (보이지 않는 원 — 충돌/이동용)
+    this.sprite = scene.add.circle(x, y, 18, 0x7c3aed).setVisible(false)
     scene.physics.add.existing(this.sprite)
     this.sprite.body.setCollideWorldBounds(true)
 
-    // 눈 (방향 표시)
-    this.eye = scene.add.circle(x + 6, y - 4, 5, 0xffffff)
+    // 캐릭터 리그 (맵 depth 0 위)
+    this.rig = new CharacterRig(scene, x, y).setDepth(5)
 
-    // 닉네임
-    this.nameTag = scene.add.text(x, y - 30, nickname, {
+    // 닉네임 (파츠/리그보다 위)
+    this.nameTag = scene.add.text(x, y - 38, nickname, {
       fontSize: '12px',
       color: '#ffffff',
       backgroundColor: '#00000088',
       padding: { x: 4, y: 2 }
-    }).setOrigin(0.5)
+    }).setOrigin(0.5).setDepth(20)
 
-    // 채팅 말풍선 (숨김 상태)
-    this.bubbleText = scene.add.text(x, y - 55, '', {
+    // 채팅 말풍선 (숨김 상태, 항상 최상단)
+    this.bubbleText = scene.add.text(x, y - 62, '', {
       fontSize: '13px',
       color: '#ffffff',
       backgroundColor: '#7c3aedcc',
       padding: { x: 8, y: 4 },
       wordWrap: { width: 160 }
-    }).setOrigin(0.5).setVisible(false)
+    }).setOrigin(0.5).setVisible(false).setDepth(21)
 
     this.bubbleTimer = null
   }
 
-  // parts = [{ type: 'HEAD'|'BODY'|..., url: '/uploads/...' }]
+  // 커스텀 파츠 적용 (표준 규격 360x480 이미지 → 리그 슬롯 교체)
   setParts(parts) {
-    this._destroyPartImages()
-    if (!parts || parts.length === 0) return
-
-    const valid = parts.filter(p => p.url)
-    if (valid.length === 0) return
-
-    // 렌더 순서 (하단→상단): 오른팔(뒤) → 몸통 → 오른다리(뒤) → 왼다리(앞) → 왼팔(앞) → 머리 → 악세서리
-    const ORDER = ['ARM_R', 'BODY', 'LEG_R', 'LEG_L', 'ARM_L', 'HEAD', 'ACCESSORY']
-    valid.sort((a, b) => ORDER.indexOf(a.type) - ORDER.indexOf(b.type))
-
-    const needLoad = valid.filter(p => !this.scene.textures.exists(this._texKey(p.url)))
-
-    const create = () => {
-      this._destroyPartImages()
-      const x = this.sprite.x
-      const y = this.sprite.y
-      valid.forEach((p, i) => {
-        const key = this._texKey(p.url)
-        if (!this.scene.textures.exists(key)) return
-        const img = this.scene.add.image(x, y, key)
-          .setDisplaySize(48, 48)
-          .setDepth(5 + i)
-        this.partImages.push(img)
-      })
-    }
-
-    if (needLoad.length > 0) {
-      needLoad.forEach(p => this.scene.load.image(this._texKey(p.url), p.url))
-      this.scene.load.once('complete', create)
-      this.scene.load.start()
-    } else {
-      create()
-    }
+    this.rig.applyParts(parts)
   }
 
-  _texKey(url) {
-    return 'cp_' + url.replace(/[^a-z0-9]/gi, '_')
-  }
-
-  _destroyPartImages() {
-    this.partImages.forEach(img => img.destroy())
-    this.partImages = []
-  }
-
-  update(cursors, wasd) {
+  update(cursors, wasd, delta = 16) {
     const body = this.sprite.body
     let vx = 0
     let vy = 0
@@ -109,30 +69,19 @@ export default class Player {
 
     body.setVelocity(vx, vy)
 
-    if (vx !== 0 || vy !== 0) {
+    this.isMoving = vx !== 0 || vy !== 0
+    if (this.isMoving) {
       this.hasMoved = true
     }
 
-    this._updateEye()
-
     const x = this.sprite.x
     const y = this.sprite.y
-    this.nameTag.setPosition(x, y - 30)
-    this.bubbleText.setPosition(x, y - 58)
-    this.partImages.forEach(img => img.setPosition(x, y))
-  }
-
-  _updateEye() {
-    const x = this.sprite.x
-    const y = this.sprite.y
-    const offsets = {
-      left:  { dx: -6, dy: 0 },
-      right: { dx: 6,  dy: 0 },
-      up:    { dx: 0,  dy: -6 },
-      down:  { dx: 0,  dy: 4 }
-    }
-    const { dx, dy } = offsets[this.direction] || { dx: 0, dy: 4 }
-    this.eye.setPosition(x + dx, y + dy)
+    this.rig.setPosition(x, y)
+    // 기본 원화가 왼쪽을 보고 있으므로 오른쪽 이동 시 반전
+    this.rig.setFlipX(this.direction === 'right')
+    this.rig.update(delta, this.isMoving)
+    this.nameTag.setPosition(x, y - 38)
+    this.bubbleText.setPosition(x, y - 62)
   }
 
   showChat(message) {
@@ -148,9 +97,8 @@ export default class Player {
   }
 
   destroy() {
-    this._destroyPartImages()
+    this.rig.destroy()
     this.sprite.destroy()
-    this.eye.destroy()
     this.nameTag.destroy()
     this.bubbleText.destroy()
   }
