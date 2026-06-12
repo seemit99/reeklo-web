@@ -71,7 +71,7 @@ function logout() {
 </script>
 
 <style scoped>
-.lobby { height: 100vh; background: #1a1a2e; color: #fff; display: flex; flex-direction: column; }
+.lobby { height: 100vh; height: 100dvh; background: #1a1a2e; color: #fff; display: flex; flex-direction: column; }
 .header {
   display: flex; justify-content: space-between; align-items: center;
   padding: 16px 24px; background: #16213e; border-bottom: 1px solid #333;

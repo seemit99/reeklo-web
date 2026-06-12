@@ -356,6 +356,7 @@ async function goLobby() {
   position: relative;
   width: 100vw;
   height: 100vh;
+  height: 100dvh; /* 모바일: 주소창/툴바 제외한 실제 보이는 높이 */
   overflow: hidden;
   background: #1a1a2e;
 }

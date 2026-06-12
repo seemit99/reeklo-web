@@ -189,6 +189,7 @@ async function goBack() {
 <style scoped>
 .room-view {
   height: 100vh;
+  height: 100dvh;
   background: #1a1a2e;
   color: #fff;
   display: flex;
@@ -324,4 +325,26 @@ async function goBack() {
   color: #ef4444;
 }
 .conn-status.connected { color: #22c55e; }
+
+/* 모바일: 사이드바를 상단 가로 스트립으로 전환 */
+@media (max-width: 600px) {
+  .content { flex-direction: column; }
+  .sidebar {
+    width: auto;
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 12px;
+    border-right: none;
+    border-bottom: 1px solid #333;
+    overflow-x: auto;
+  }
+  .sidebar h3 { margin-bottom: 0; white-space: nowrap; }
+  .user-list { display: flex; gap: 10px; }
+  .user-item { white-space: nowrap; }
+  .danger-btn { margin-top: 0; margin-left: auto; white-space: nowrap; }
+  .chat-input input,
+  .chat-input button { font-size: 16px; } /* iOS 포커스 시 자동 확대 방지 */
+  .message .text { max-width: 80%; }
+}
 </style>

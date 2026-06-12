@@ -22,6 +22,7 @@
         maxlength="100"
         autocomplete="off"
         @keydown.stop="onKeydown"
+        @focus="onFocus"
       />
       <button type="submit">전송</button>
     </form>
@@ -57,6 +58,11 @@ function onKeydown(e) {
   }
 }
 
+function onFocus() {
+  // iOS: 소프트 키보드가 입력창을 가리는 경우 보이는 위치로 스크롤
+  setTimeout(() => inputRef.value?.scrollIntoView({ block: 'end' }), 300)
+}
+
 function send() {
   const text = inputText.value.trim()
   if (!text) return
@@ -83,6 +89,7 @@ defineExpose({ addMessage })
   bottom: 20px;
   left: 20px;
   width: 300px;
+  max-width: calc(100vw - 40px);
   background: rgba(15, 15, 40, 0.85);
   border: 1px solid #7c3aed44;
   border-radius: 10px;
@@ -90,6 +97,18 @@ defineExpose({ addMessage })
   display: flex;
   flex-direction: column;
   backdrop-filter: blur(6px);
+}
+
+/* 모바일: 화면 하단 안전영역 위에 더 낮은 로그 높이로 */
+@media (max-width: 600px) {
+  .chat-panel {
+    left: 8px;
+    bottom: calc(8px + env(safe-area-inset-bottom));
+    width: min(300px, calc(100vw - 16px));
+  }
+  .chat-log { height: 110px; }
+  .chat-input input,
+  .chat-input button { font-size: 16px; } /* iOS 포커스 시 자동 확대 방지 (16px 미만이면 줌됨) */
 }
 
 .chat-log {
