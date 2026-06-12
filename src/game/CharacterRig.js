@@ -14,6 +14,21 @@ const TYPE_TO_SLOT = {
 // 기본 레이어 순서 (뒤 → 앞)
 export const DEFAULT_LAYER_ORDER = ['ARM_R', 'BODY', 'LEG_R', 'LEG_L', 'ARM_L', 'HEAD', 'ACCESSORY']
 
+// 사용자 뼈대 관절 좌표 CSV("HEAD:182:229,...") ↔ {HEAD:{x,y},...}
+export function parseRigPivots(csv) {
+  if (!csv) return {}
+  const out = {}
+  for (const tok of csv.split(',')) {
+    const [t, x, y] = tok.split(':')
+    if (TYPE_TO_SLOT[t] && isFinite(+x) && isFinite(+y)) out[t] = { x: +x, y: +y }
+  }
+  return out
+}
+export function serializeRigPivots(map) {
+  const toks = Object.entries(map || {}).map(([t, p]) => `${t}:${Math.round(p.x)}:${Math.round(p.y)}`)
+  return toks.length ? toks.join(',') : null
+}
+
 /**
  * 종이인형(퍼펫) 방식 캐릭터 리그.
  * 모든 파츠는 360x480 표준 캔버스에 제자리 배치된 PNG (public/character/base/*).
@@ -34,6 +49,7 @@ export default class CharacterRig {
     this.container = scene.add.container(x, y)
     this.images = {}
     this.basePos = {}
+    this.customPivots = {}   // 사용자 뼈대 조정값 {HEAD:{x,y},...}
     this.t = 0
     this.moveAmount = 0   // 0=idle ↔ 1=walk (부드러운 전환)
     this.flipped = false
@@ -56,6 +72,29 @@ export default class CharacterRig {
       this.container.add(img)
     }
     this.container.setScale(scale)
+  }
+
+  /** 슬롯 관절(피벗) 재적용 — origin/배치/바운스 기준점을 함께 갱신 */
+  _applyPivot(slot, pivot) {
+    const CW = RIG_SPEC.canvasWidth
+    const CH = RIG_SPEC.canvasHeight
+    const img = this.images[slot]
+    img.setOrigin(pivot.x / CW, pivot.y / CH)
+    const px = pivot.x - CW / 2
+    const py = pivot.y - CH / 2
+    img.setPosition(px, py)
+    this.basePos[slot] = { x: px, y: py }
+  }
+
+  /**
+   * 사용자 뼈대 조정값 적용 ({HEAD:{x,y},...}).
+   * 파츠 자체 피벗이 있는 슬롯은 applyParts에서 그 값이 우선한다.
+   */
+  setPivots(pivotMap) {
+    this.customPivots = pivotMap || {}
+    for (const [type, slot] of Object.entries(TYPE_TO_SLOT)) {
+      this._applyPivot(slot, this.customPivots[type] ?? RIG_SPEC.parts[slot].pivot)
+    }
   }
 
   /**
@@ -140,15 +179,11 @@ export default class CharacterRig {
           img.setTexture(key)
           img.setVisible(true)        // 악세서리는 기본 숨김 상태에서 표시 전환
           img.setDisplaySize(CW, CH)  // 고해상도 규격(720x960 등)도 동일 좌표계로
-          // 파츠별 관절(피벗) 오버라이드 — 없으면 rigSpec 기본값
+          // 관절 우선순위: 파츠 자체 피벗 > 사용자 뼈대 조정 > rigSpec 기본
           const pivot = (p.pivotX != null && p.pivotY != null)
             ? { x: p.pivotX, y: p.pivotY }
-            : RIG_SPEC.parts[slot].pivot
-          img.setOrigin(pivot.x / CW, pivot.y / CH)
-          const px = pivot.x - CW / 2
-          const py = pivot.y - CH / 2
-          img.setPosition(px, py)
-          this.basePos[slot] = { x: px, y: py }
+            : (this.customPivots[p.type] ?? RIG_SPEC.parts[slot].pivot)
+          this._applyPivot(slot, pivot)
         }
       })
     }

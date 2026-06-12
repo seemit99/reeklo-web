@@ -39,6 +39,7 @@ export default class GameScene extends Phaser.Scene {
 
     const spawn = this.mapManager.getSpawnPoint()
     this.player = new Player(this, spawn.x, spawn.y, nickname)
+    if (this.pendingRigPivots) this.player.rig.setPivots(this.pendingRigPivots)
     if (this.pendingParts) this.player.setParts(this.pendingParts)
     if (this.pendingLayerOrder) this.player.rig.setLayerOrder(this.pendingLayerOrder)
 
@@ -79,17 +80,19 @@ export default class GameScene extends Phaser.Scene {
     this.proximityDetector.update(this.player, this.otherPlayers)
   }
 
-  // 내 캐릭터 파츠/레이어 순서 적용 (Vue → Scene) — create 전에 호출되면 보관 후 적용
-  applyCharacterParts(parts, layerOrder = null) {
+  // 내 캐릭터 파츠/레이어 순서/뼈대 적용 (Vue → Scene) — create 전에 호출되면 보관 후 적용
+  applyCharacterParts(parts, layerOrder = null, rigPivots = null) {
     this.pendingParts = parts
     this.pendingLayerOrder = layerOrder
+    this.pendingRigPivots = rigPivots
+    if (rigPivots) this.player?.rig.setPivots(rigPivots)   // 파츠 적용 전에 (파츠 자체 피벗이 우선)
     this.player?.setParts(parts)
     if (layerOrder) this.player?.rig.setLayerOrder(layerOrder)
   }
 
   // 다른 유저 위치 업데이트 (Vue → Scene)
   // x/y가 null이면 아직 움직이지 않은 유저 → 스폰 지점에 생성
-  updateOtherPlayer(userId, x, y, direction, nickname, parts, layerOrder = null) {
+  updateOtherPlayer(userId, x, y, direction, nickname, parts, layerOrder = null, rigPivots = null) {
     if (!this.otherPlayers.has(userId)) {
       if (x == null || y == null) {
         const spawn = this.mapManager.getSpawnPoint()
@@ -98,6 +101,7 @@ export default class GameScene extends Phaser.Scene {
       }
       const other = new OtherPlayer(this, x, y, userId, nickname || userId)
       this.otherPlayers.set(userId, other)
+      if (rigPivots) other.rig.setPivots(rigPivots)
       if (parts?.length > 0) {
         other.setParts(parts)
       }

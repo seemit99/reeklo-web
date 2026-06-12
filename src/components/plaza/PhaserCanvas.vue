@@ -58,10 +58,10 @@ function onResize() {
 }
 
 defineExpose({
-  applyMyCharacterParts: (parts, layerOrder = null) =>
-    scene?.applyCharacterParts(parts, layerOrder),
-  updateOtherPlayer: (userId, x, y, direction, nickname, parts, layerOrder = null) =>
-    scene?.updateOtherPlayer(userId, x, y, direction, nickname, parts, layerOrder),
+  applyMyCharacterParts: (parts, layerOrder = null, rigPivots = null) =>
+    scene?.applyCharacterParts(parts, layerOrder, rigPivots),
+  updateOtherPlayer: (userId, x, y, direction, nickname, parts, layerOrder = null, rigPivots = null) =>
+    scene?.updateOtherPlayer(userId, x, y, direction, nickname, parts, layerOrder, rigPivots),
   setOtherPlayerParts: (userId, parts) =>
     scene?.setOtherPlayerParts(userId, parts),
   removeOtherPlayer: (userId) =>

@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import api from '@/services/api'
-import { DEFAULT_LAYER_ORDER } from '@/game/CharacterRig'
+import { DEFAULT_LAYER_ORDER, parseRigPivots, serializeRigPivots } from '@/game/CharacterRig'
 
 export const useCharacterStore = defineStore('character', () => {
   // 현재 편집 중인 프리셋
@@ -17,6 +17,9 @@ export const useCharacterStore = defineStore('character', () => {
 
   // 부위별 레이어 순서 (뒤 → 앞)
   const layerOrder = ref([...DEFAULT_LAYER_ORDER])
+
+  // 사용자 뼈대(졸라맨) 관절 조정값 {HEAD:{x,y},...} — 비어있으면 rigSpec 기본
+  const rigPivots = ref({})
 
   // CSV → 배열 (유효 슬롯만, 빠진 슬롯은 기본 순서로 보충)
   function parseLayerOrder(csv) {
@@ -48,6 +51,7 @@ export const useCharacterStore = defineStore('character', () => {
         accessoryPartId: res.data.accessoryPartId ?? null
       }
       layerOrder.value = parseLayerOrder(res.data.layerOrder)
+      rigPivots.value = parseRigPivots(res.data.rigPivots)
     }
     return preset.value
   }
@@ -55,7 +59,8 @@ export const useCharacterStore = defineStore('character', () => {
   async function savePreset(presetData) {
     const res = await api.put('/api/character/preset', {
       ...presetData,
-      layerOrder: layerOrder.value.join(',')
+      layerOrder: layerOrder.value.join(','),
+      rigPivots: serializeRigPivots(rigPivots.value)
     })
     return res.data
   }
@@ -91,6 +96,7 @@ export const useCharacterStore = defineStore('character', () => {
     preset,
     parts,
     layerOrder,
+    rigPivots,
     fetchParts,
     fetchPreset,
     savePreset,

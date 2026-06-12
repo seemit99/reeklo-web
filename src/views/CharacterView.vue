@@ -27,12 +27,48 @@
         <div class="stage">
           <div class="stage-spotlight"></div>
           <div class="stage-floor"></div>
-          <div class="preview-box">
+          <div class="preview-box" :class="{ 'no-float': editSkeleton }">
             <!-- 빈 슬롯은 기본 파츠로 채워서 인게임과 동일하게 표시 -->
             <img v-for="(url, idx) in layeredImages" :key="idx"
               :src="url" class="preview-layer" alt="" />
+            <!-- 뼈대(졸라맨) 조정 오버레이 -->
+            <svg
+              v-if="editSkeleton"
+              class="rig-edit-svg"
+              viewBox="0 0 360 480"
+              @pointerdown="onRigDown"
+              @pointermove="onRigMove"
+              @pointerup="onRigUp"
+              @pointercancel="onRigUp"
+            >
+              <line
+                v-for="(bone, slot) in effectiveBones" :key="'b' + slot"
+                :x1="bone.from[0]" :y1="bone.from[1]"
+                :x2="bone.to[0]"   :y2="bone.to[1]"
+                class="rig-bone"
+              />
+              <circle
+                v-for="(bone, slot) in effectiveBones" :key="'j' + slot"
+                :cx="bone.from[0]" :cy="bone.from[1]" r="11"
+                class="rig-joint"
+                :class="{ moved: !!characterStore.rigPivots[slot], hot: rigDragSlot === slot }"
+              />
+            </svg>
           </div>
         </div>
+
+        <!-- 뼈대 조정 툴바 -->
+        <div class="bone-toolbar">
+          <button class="btn-bone" :class="{ active: editSkeleton }" @click="editSkeleton = !editSkeleton">
+            🦴 뼈대 조정
+          </button>
+          <button v-if="editSkeleton && hasRigChanges" class="btn-bone reset" @click="resetRigPivots">
+            기본값으로
+          </button>
+        </div>
+        <p v-if="editSkeleton" class="bone-hint">
+          관절 점을 드래그하세요 — 걷기 애니메이션 회전축이 바뀝니다 (저장하기로 적용)
+        </p>
 
         <!-- 현재 장착 요약 -->
         <div class="equipped-summary">
@@ -172,13 +208,13 @@
                   class="bone" :class="{ hot: uploadForm.partType === 'HEAD' }"
                 />
                 <line
-                  v-for="(bone, slot) in BONES" :key="slot"
+                  v-for="(bone, slot) in effectiveBones" :key="slot"
                   :x1="bone.from[0]" :y1="bone.from[1]"
                   :x2="bone.to[0]"   :y2="bone.to[1]"
                   class="bone" :class="{ hot: uploadForm.partType === slot }"
                 />
                 <circle
-                  v-for="(bone, slot) in BONES" :key="'j' + slot"
+                  v-for="(bone, slot) in effectiveBones" :key="'j' + slot"
                   :cx="bone.from[0]" :cy="bone.from[1]" r="4"
                   class="joint" :class="{ hot: uploadForm.partType === slot }"
                 />
@@ -338,11 +374,64 @@ const ghostLayers = computed(() =>
   LAYER_ORDER.map(slot => BASE_PARTS[slot]?.url).filter(Boolean)
 )
 
+// 사용자 뼈대 조정값(rigPivots)을 반영한 졸라맨 — 관절을 옮기면 뼈 전체가 평행이동
+const effectiveBones = computed(() => {
+  const out = {}
+  for (const [slot, bone] of Object.entries(BONES)) {
+    const p = characterStore.rigPivots[slot]
+    if (!p) { out[slot] = bone; continue }
+    const dx = p.x - bone.from[0]
+    const dy = p.y - bone.from[1]
+    out[slot] = { ...bone, from: [p.x, p.y], to: [bone.to[0] + dx, bone.to[1] + dy] }
+  }
+  return out
+})
+
 const activeBone = computed(() => {
-  const base = BONES[uploadForm.value.partType]
+  const base = effectiveBones.value[uploadForm.value.partType]
   if (!base) return null
   return boneOverride.value ? { ...base, ...boneOverride.value } : base
 })
+
+// ── 뼈대(졸라맨) 조정 모드 ────────────────────
+const editSkeleton = ref(false)
+const rigDragSlot = ref(null)
+const hasRigChanges = computed(() => Object.keys(characterStore.rigPivots).length > 0)
+
+function resetRigPivots() {
+  characterStore.rigPivots = {}
+}
+
+function svgToCanvas(e) {
+  const rect = e.currentTarget.getBoundingClientRect()
+  return {
+    x: (e.clientX - rect.left) * CANVAS_W / rect.width,
+    y: (e.clientY - rect.top) * CANVAS_H / rect.height
+  }
+}
+function onRigDown(e) {
+  const pt = svgToCanvas(e)
+  let best = null
+  let bestD = 26
+  for (const [slot, bone] of Object.entries(effectiveBones.value)) {
+    const d = Math.hypot(pt.x - bone.from[0], pt.y - bone.from[1])
+    if (d < bestD) { bestD = d; best = slot }
+  }
+  if (!best) return
+  rigDragSlot.value = best
+  e.currentTarget.setPointerCapture(e.pointerId)
+}
+function onRigMove(e) {
+  if (!rigDragSlot.value) return
+  const pt = svgToCanvas(e)
+  characterStore.rigPivots[rigDragSlot.value] = {
+    x: Math.min(CANVAS_W, Math.max(0, Math.round(pt.x))),
+    y: Math.min(CANVAS_H, Math.max(0, Math.round(pt.y)))
+  }
+}
+function onRigUp() {
+  rigDragSlot.value = null
+}
 
 const alignHint = computed(() => {
   if (pinMode.value && activeBone.value) {
@@ -945,6 +1034,62 @@ onMounted(async () => {
   text-align: right;
 }
 .summary-slot.custom .summary-name { color: var(--cyan); }
+
+/* ── 뼈대(졸라맨) 조정 ─────────────────────── */
+.preview-box.no-float { animation: none; }
+.rig-edit-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 5;
+  touch-action: none;
+}
+.rig-bone {
+  stroke: rgba(34, 211, 238, 0.55);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+.rig-joint {
+  fill: rgba(251, 191, 36, 0.9);
+  stroke: #fff;
+  stroke-width: 2;
+  cursor: grab;
+}
+.rig-joint.moved { fill: #f472b6; }
+.rig-joint.hot { fill: var(--cyan); cursor: grabbing; }
+
+.bone-toolbar {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  max-width: 280px;
+}
+.btn-bone {
+  flex: 1;
+  padding: 8px 10px;
+  background: var(--bg-tile);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  color: #c3c9e8;
+  cursor: pointer;
+  font-family: var(--font-pixel);
+  font-size: 0.72rem;
+}
+.btn-bone:hover { border-color: var(--cyan); color: #fff; }
+.btn-bone.active {
+  background: rgba(34, 211, 238, 0.14);
+  border-color: var(--cyan);
+  color: var(--cyan);
+}
+.btn-bone.reset { flex: 0 0 auto; }
+.bone-hint {
+  margin: -6px 0 0;
+  font-size: 0.68rem;
+  color: var(--text-dim);
+  text-align: center;
+  max-width: 280px;
+}
 
 /* ── 레이어 순서 패널 ─────────────────────── */
 .layer-panel {
