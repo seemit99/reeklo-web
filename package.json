@@ -7,18 +7,17 @@
     "dev": "vite",
     "dev:electron": "concurrently \"vite\" \"wait-on http://localhost:5173 && electron .\"",
     "build": "vite build",
-    "build:electron": "vite build && electron-builder",
+    "build:electron": "electron-builder",
     "preview": "vite preview"
   },
-  "dependencies": {
+  "dependencies": {},
+  "devDependencies": {
     "vue": "^3.4.0",
     "vue-router": "^4.2.0",
     "pinia": "^2.1.0",
     "axios": "^1.6.0",
     "phaser": "^3.60.0",
-    "socket.io-client": "^4.6.0"
-  },
-  "devDependencies": {
+    "socket.io-client": "^4.6.0",
     "@vitejs/plugin-vue": "^5.0.0",
     "vite": "^5.0.0",
     "electron": "^28.0.0",

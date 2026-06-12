@@ -1,10 +1,10 @@
-const { app, BrowserWindow, ipcMain } = require('electron')
+const { app, BrowserWindow, session, shell } = require('electron')
 const path = require('path')
 
-const isDev = process.env.NODE_ENV === 'development'
-
-// 음성 연결 중인 유저 목록
-const activeVoiceConnections = new Set()
+// 패키징 여부로 dev/prod 판별 (NODE_ENV 불필요)
+const isDev = !app.isPackaged
+// 앱은 운영 사이트를 직접 연다 — 웹 배포만 하면 앱도 항상 최신 (별도 업데이트 불필요)
+const APP_URL = process.env.REEKLO_URL || 'https://reeklo.com'
 
 function createWindow() {
   const win = new BrowserWindow({
@@ -12,12 +12,13 @@ function createWindow() {
     height: 800,
     minWidth: 1024,
     minHeight: 600,
+    backgroundColor: '#1a1a2e',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false
     },
-    title: 'GamerSpace',
+    title: 'Reeklo',
     show: false
   })
 
@@ -25,36 +26,26 @@ function createWindow() {
     win.loadURL('http://localhost:5173')
     win.webContents.openDevTools()
   } else {
-    win.loadFile(path.join(__dirname, '../dist/index.html'))
+    win.loadURL(APP_URL)
   }
 
   win.once('ready-to-show', () => win.show())
 
-  // 창 닫힐 때 음성 연결 정리
-  win.on('closed', () => {
-    activeVoiceConnections.clear()
+  // 새 창(외부 링크)은 기본 브라우저로
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    shell.openExternal(url)
+    return { action: 'deny' }
   })
 
   return win
 }
 
-// WebRTC 음성 시작 (렌더러로 위임 - 실제 처리는 renderer의 webrtc.js에서)
-ipcMain.handle('webrtc:start', async (event, targetUserId) => {
-  activeVoiceConnections.add(targetUserId)
-  // 렌더러에서 직접 RTCPeerConnection을 관리하므로 여기서는 상태만 추적
-  return { success: true, targetUserId }
-})
-
-ipcMain.handle('webrtc:stop', async (event, targetUserId) => {
-  activeVoiceConnections.delete(targetUserId)
-  return { success: true, targetUserId }
-})
-
-ipcMain.handle('webrtc:getActive', () => {
-  return Array.from(activeVoiceConnections)
-})
-
 app.whenReady().then(() => {
+  // 근접 음성용 마이크 권한 자동 허용 (그 외 권한은 거부)
+  session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) => {
+    callback(permission === 'media')
+  })
+
   createWindow()
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()

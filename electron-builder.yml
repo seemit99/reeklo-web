@@ -1,21 +1,20 @@
-appId: com.gamerspace.app
-productName: GamerSpace
+appId: com.reeklo.app
+productName: Reeklo
 directories:
   output: dist-electron
+# 앱은 https://reeklo.com 을 직접 열므로 electron/ 셸 코드만 패키징 (webpack/vite 산출물 불필요)
 files:
-  - dist/**/*
   - electron/**/*
-  - node_modules/**/*
   - package.json
 win:
   target:
     - nsis
-  icon: src/assets/icon.ico
+nsis:
+  oneClick: true
+  deleteAppDataOnUninstall: false
 mac:
   target:
     - dmg
-  icon: src/assets/icon.icns
 linux:
   target:
     - AppImage
-  icon: src/assets/icon.png
