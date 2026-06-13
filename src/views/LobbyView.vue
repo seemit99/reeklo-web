@@ -14,6 +14,26 @@
       </div>
     </header>
 
+    <!-- 신규 유저 온보딩 (주력 게임 선택) -->
+    <div v-if="showOnboard" class="onboard-overlay">
+      <div class="onboard">
+        <h2>환영해요, {{ userStore.user?.nickname }}님! 🎉</h2>
+        <p class="onboard-sub">주력으로 하는 게임을 알려주세요. 같은 게임 유저·길드를 찾는 데 쓰여요.</p>
+        <div class="game-chips">
+          <button
+            v-for="g in ONBOARD_GAMES"
+            :key="g"
+            :class="{ sel: onboardGame === g }"
+            @click="onboardGame = g"
+          >{{ g }}</button>
+        </div>
+        <div class="onboard-actions">
+          <button class="skip" @click="finishOnboard(false)">나중에</button>
+          <button class="go" @click="finishOnboard(true)">시작하기</button>
+        </div>
+      </div>
+    </div>
+
     <main class="content">
       <!-- 일일 출석 보상 -->
       <div class="checkin" :class="{ done: checkin && !checkin.canClaim }">
@@ -62,6 +82,25 @@ const roomStore = useRoomStore()
 const entering = ref(false)
 const enterError = ref('')
 
+// 신규 유저 온보딩 (주력 게임 미설정 + 미완료 시 1회)
+const ONBOARD_GAMES = ['LOL', 'VALORANT', 'OVERWATCH', 'PUBG', '기타']
+const showOnboard = ref(false)
+const onboardGame = ref('LOL')
+function maybeOnboard() {
+  if (!localStorage.getItem('onboarded') && !userStore.user?.mainGame) showOnboard.value = true
+}
+async function finishOnboard(setGame) {
+  localStorage.setItem('onboarded', '1')
+  showOnboard.value = false
+  if (setGame) {
+    try {
+      await api.put('/api/users/me/profile', { mainGame: onboardGame.value })
+      if (userStore.user) userStore.user.mainGame = onboardGame.value
+      router.push('/character')
+    } catch { /* 무시 */ }
+  }
+}
+
 // 일일 출석
 const checkin = ref(null)
 const claiming = ref(false)
@@ -86,6 +125,7 @@ onMounted(async () => {
   }
   await roomStore.fetchPlazas()
   loadCheckIn()
+  maybeOnboard()
 })
 
 // 내 개인 광장 (없으면 서버가 자동 생성)
@@ -151,6 +191,19 @@ h1 { color: #7c3aed; }
 
 h2 { margin-bottom: 20px; }
 .plaza-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; }
+
+/* 온보딩 */
+.onboard-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.7); display: flex; align-items: center; justify-content: center; z-index: 300; }
+.onboard { background: #16213e; border: 1px solid #7c3aed; border-radius: 16px; padding: 28px; width: min(420px, 92vw); text-align: center; }
+.onboard h2 { margin-bottom: 8px; font-size: 1.3rem; }
+.onboard-sub { color: #aaa; font-size: 0.88rem; margin-bottom: 18px; }
+.game-chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 20px; }
+.game-chips button { background: #0f3460; border: 1px solid #444; border-radius: 20px; color: #ccc; padding: 8px 16px; cursor: pointer; }
+.game-chips button.sel { background: #7c3aed; border-color: #7c3aed; color: #fff; }
+.onboard-actions { display: flex; gap: 10px; justify-content: center; }
+.onboard-actions button { padding: 10px 22px; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; }
+.onboard-actions .skip { background: #333; color: #ccc; }
+.onboard-actions .go { background: #7c3aed; color: #fff; }
 
 /* ── 모바일 ── */
 @media (max-width: 600px) {
