@@ -170,10 +170,14 @@ async function changePassword() {
 
 <style scoped>
 .settings-view {
-  min-height: var(--app-vh, 100dvh);
+  height: var(--app-vh, 100dvh);
+  overflow-y: auto;            /* 내용이 길면 내부 스크롤 (프로필/계정 섹션이 잘리던 문제) */
+  -webkit-overflow-scrolling: touch;
   background: #1a1a2e;
   color: #fff;
   padding: 20px;
+  padding-bottom: 80px;        /* 친구 FAB·하단 여백 확보 */
+  box-sizing: border-box;
 }
 .header {
   display: flex;

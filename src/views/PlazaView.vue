@@ -215,7 +215,7 @@ import { useSocketStore }     from '@/stores/socketStore'
 import { useCharacterStore }  from '@/stores/characterStore'
 import webrtcService from '@/services/webrtc'
 import { parseRigPivots, serializeRigPivots } from '@/game/CharacterRig'
-import { ZOOM_MIN, ZOOM_MAX, ZOOM_DEFAULT, IS_MOBILE, ZOOM_MOBILE_MAX_DEFAULT } from '@/game/display'
+import { ZOOM_MIN, ZOOM_MAX, ZOOM_DEFAULT, IS_MOBILE, ZOOM_MOBILE_MAX } from '@/game/display'
 import { EMOTES } from '@/game/emote'
 import { DECOR_ITEMS } from '@/game/decor'
 import { useFriendStore } from '@/stores/friendStore'
@@ -413,8 +413,8 @@ watch(() => settingsStore.settings.showNicknames, (v) => {
 
 // 화면 줌 — 저장된 값 복원 (슬라이더/휠 어느 쪽으로 바꿔도 동기화·저장됨)
 let savedZoom = parseFloat(localStorage.getItem('plazaZoom'))
-// 모바일에서 과거에 데스크톱 기본값(3.3 등)이 저장돼 너무 가깝던 문제 보정
-if (IS_MOBILE && isFinite(savedZoom) && savedZoom > ZOOM_MOBILE_MAX_DEFAULT) savedZoom = NaN
+// 모바일: 저장값이 있어도 모바일 상한으로 캡 (과거 데스크톱 배율이 남아 너무 가깝던 문제)
+if (IS_MOBILE && isFinite(savedZoom)) savedZoom = Math.min(savedZoom, ZOOM_MOBILE_MAX)
 const zoomLevel = ref(isFinite(savedZoom) ? savedZoom : ZOOM_DEFAULT)
 
 function applyZoom() {

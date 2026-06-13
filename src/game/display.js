@@ -9,9 +9,11 @@ export const TEXT_RESOLUTION = Math.min(DPR * 2, 5)
 export const ZOOM_MIN = 0.7
 export const ZOOM_MAX = 4.0
 
-// 모바일은 화면이 작아 같은 배율도 훨씬 가깝게 보임 → 기본 줌을 낮춤
+// 모바일은 화면이 작아 같은 배율도 훨씬 가깝게 보임 → 기본 줌을 크게 낮춤
 export const IS_MOBILE = (typeof window !== 'undefined') &&
-  (window.matchMedia?.('(max-width: 700px)').matches || 'ontouchstart' in window)
-export const ZOOM_DEFAULT = IS_MOBILE ? 1.8 : 3.3
-// 모바일에서 이 값보다 크게 저장돼 있으면(데스크톱 기본값이 넘어온 경우 등) 기본값으로 되돌림
-export const ZOOM_MOBILE_MAX_DEFAULT = 2.5
+  (window.matchMedia?.('(pointer: coarse)').matches ||
+   window.matchMedia?.('(max-width: 820px)').matches ||
+   'ontouchstart' in window)
+export const ZOOM_DEFAULT = IS_MOBILE ? 1.1 : 3.3
+// 모바일에서 저장된 줌은 이 값으로 상한을 둔다 (과거 데스크톱 배율이 남아 너무 가깝던 문제)
+export const ZOOM_MOBILE_MAX = 1.4

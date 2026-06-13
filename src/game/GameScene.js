@@ -92,8 +92,9 @@ export default class GameScene extends Phaser.Scene {
       // 꾸미기 모드: 가구가 아닌 빈 곳을 누르면 선택 해제
       if (this.decorEditMode && !(objsUnder && objsUnder.length)) this._selectDecor(null)
     })
-    this.input.on('pointerup', () => { this._holdMove = false })
+    this.input.on('pointerup', () => { this._holdMove = false; this._moveSuppressed = false })
     this.input.on('gameout', () => { this._holdMove = false })
+    this._moveSuppressed = false
 
     this.proximityDetector.onEnter = (userId) => this.onProximityEnter?.(userId)
     this.proximityDetector.onLeave = (userId) => this.onProximityLeave?.(userId)
@@ -117,10 +118,12 @@ export default class GameScene extends Phaser.Scene {
       }
     }
 
-    // 터치/마우스 홀드 이동: 누르고 있는 동안 포인터 방향으로 이동 (모바일 대응)
+    // 이동: 데스크톱은 우클릭 홀드, 모바일은 터치 홀드 — 좌클릭은 이동시키지 않음(그냥 클릭)
     let moveTarget = null
     const pointer = this.input.activePointer
-    if (!typing && pointer.isDown && this._holdMove) {
+    const moveByPointer = pointer.isDown && this._holdMove && !this._moveSuppressed
+      && (pointer.wasTouch || pointer.rightButtonDown())
+    if (!typing && moveByPointer) {
       pointer.updateWorldPoint(this.cameras.main)
       moveTarget = { x: pointer.worldX, y: pointer.worldY }
     }
@@ -194,6 +197,7 @@ export default class GameScene extends Phaser.Scene {
       other.nameTag.setVisible(this.showNicknames)
       // 우클릭 → 컨텍스트 메뉴 (화면 좌표 전달)
       other.rig.makeInteractive((pointer) => {
+        this._moveSuppressed = true   // 우클릭으로 속성창 열 땐 그쪽으로 걷지 않게
         this.onPlayerContext?.({
           userId,
           nickname: other.nameTag.text,
