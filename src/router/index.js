@@ -40,6 +40,12 @@ const routes = [
     name: 'Settings',
     component: () => import('@/views/SettingsView.vue'),
     meta: { requiresAuth: true }
+  },
+  {
+    path: '/marketplace',
+    name: 'Marketplace',
+    component: () => import('@/views/MarketplaceView.vue'),
+    meta: { requiresAuth: true }
   }
 ]
 
