@@ -7,6 +7,7 @@
         <button @click="goMyPlaza">🏠 내 광장</button>
         <button @click="$router.push('/character')">🎭 캐릭터</button>
         <button @click="$router.push('/marketplace')">🛍️ 마켓</button>
+        <button @click="$router.push('/guilds')">⚔️ 길드</button>
         <button @click="$router.push('/settings')">⚙️ 설정</button>
         <button @click="logout">로그아웃</button>
       </div>

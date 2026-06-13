@@ -46,6 +46,12 @@ const routes = [
     name: 'Marketplace',
     component: () => import('@/views/MarketplaceView.vue'),
     meta: { requiresAuth: true }
+  },
+  {
+    path: '/guilds',
+    name: 'Guilds',
+    component: () => import('@/views/GuildView.vue'),
+    meta: { requiresAuth: true }
   }
 ]
 
