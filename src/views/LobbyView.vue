@@ -4,6 +4,7 @@
       <h1>Reeklo</h1>
       <div class="user-info">
         <span>{{ userStore.user?.nickname }}</span>
+        <span class="coin">🪙 {{ userStore.user?.coin ?? 0 }}</span>
         <button @click="goMyPlaza">🏠 내 광장</button>
         <button @click="$router.push('/character')">🎭 캐릭터</button>
         <button @click="$router.push('/marketplace')">🛍️ 마켓</button>
@@ -14,6 +15,20 @@
     </header>
 
     <main class="content">
+      <!-- 일일 출석 보상 -->
+      <div class="checkin" :class="{ done: checkin && !checkin.canClaim }">
+        <div class="checkin-info">
+          <span class="checkin-title">🎁 일일 출석 체크</span>
+          <span class="checkin-sub" v-if="checkin">
+            연속 {{ checkin.streak }}일 · {{ checkin.canClaim ? `오늘 보상 +${checkin.nextReward}🪙` : '오늘 출석 완료!' }}
+          </span>
+        </div>
+        <button v-if="checkin?.canClaim" class="checkin-btn" :disabled="claiming" @click="claimCheckIn">
+          {{ claiming ? '...' : '출석하기' }}
+        </button>
+        <span v-else-if="checkin" class="checkin-done">✓ 완료</span>
+      </div>
+
       <h2>광장 목록</h2>
       <p v-if="enterError" style="color:#ef4444; margin-bottom:12px;">{{ enterError }}</p>
       <div class="plaza-grid">
@@ -36,6 +51,7 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
+import api from '@/services/api'
 import { useUserStore } from '@/stores/userStore'
 import { useRoomStore } from '@/stores/roomStore'
 
@@ -46,11 +62,30 @@ const roomStore = useRoomStore()
 const entering = ref(false)
 const enterError = ref('')
 
+// 일일 출석
+const checkin = ref(null)
+const claiming = ref(false)
+async function loadCheckIn() {
+  try { checkin.value = (await api.get('/api/users/me/checkin')).data.data } catch { /* 무시 */ }
+}
+async function claimCheckIn() {
+  claiming.value = true
+  try {
+    const res = await api.post('/api/users/me/checkin')
+    const d = res.data.data
+    if (userStore.user) userStore.user.coin = d.coin
+    await loadCheckIn()
+  } catch (e) {
+    enterError.value = e.response?.data?.message ?? '출석 실패'
+  } finally { claiming.value = false }
+}
+
 onMounted(async () => {
   if (!userStore.user) {
     try { await userStore.fetchMe() } catch (e) { console.warn('프로필 로드 실패:', e) }
   }
   await roomStore.fetchPlazas()
+  loadCheckIn()
 })
 
 // 내 개인 광장 (없으면 서버가 자동 생성)
@@ -97,6 +132,23 @@ h1 { color: #7c3aed; }
   border-radius: 6px; color: #fff; cursor: pointer;
 }
 .content { padding: 24px; flex: 1; overflow-y: auto; }
+.coin { background: #0f3460; border: 1px solid #7c3aed; border-radius: 8px; padding: 5px 12px; color: #ffd76a; font-weight: bold; font-size: 0.9rem; }
+
+/* 일일 출석 */
+.checkin {
+  display: flex; align-items: center; gap: 14px;
+  background: linear-gradient(135deg, #2a1a4e, #16213e);
+  border: 1px solid #7c3aed; border-radius: 12px;
+  padding: 14px 18px; margin-bottom: 22px;
+}
+.checkin.done { border-color: #2a2a4a; opacity: 0.8; }
+.checkin-info { display: flex; flex-direction: column; gap: 2px; flex: 1; }
+.checkin-title { font-weight: bold; }
+.checkin-sub { color: #aaa; font-size: 0.82rem; }
+.checkin-btn { background: #7c3aed; border: none; border-radius: 8px; color: #fff; padding: 9px 18px; cursor: pointer; font-weight: 600; }
+.checkin-btn:hover:not(:disabled) { background: #6d28d9; }
+.checkin-done { color: #22c55e; font-weight: bold; }
+
 h2 { margin-bottom: 20px; }
 .plaza-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; }
 
