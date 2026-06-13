@@ -4,7 +4,8 @@ import OtherPlayer from './OtherPlayer'
 import MapManager from './MapManager'
 import ProximityDetector from './ProximityDetector'
 import CharacterRig from './CharacterRig'
-import { DPR, ZOOM_MIN, ZOOM_MAX, ZOOM_DEFAULT } from './display'
+import { DPR, ZOOM_MIN, ZOOM_MAX, ZOOM_DEFAULT, TEXT_RESOLUTION } from './display'
+import { DECOR_EMOJI } from './decor'
 
 export default class GameScene extends Phaser.Scene {
   constructor() {
@@ -26,6 +27,13 @@ export default class GameScene extends Phaser.Scene {
     this.userZoom = ZOOM_DEFAULT  // 사용자 체감 배율 (카메라 실제 줌 = userZoom * DPR)
     this.showNicknames = true
     this.myUserId = null
+
+    // 개인 광장 꾸미기
+    this.decorations = new Map()   // id → Phaser.Text
+    this.decorEditMode = false
+    this.selectedDecorId = null
+    this.onDecorSelect = null       // (id|null) => void
+    this._decorSeq = 0
   }
 
   setMyUserId(id) { this.myUserId = String(id) }
@@ -78,9 +86,11 @@ export default class GameScene extends Phaser.Scene {
     // 홀드 이동은 "캔버스에서 시작한" 포인터만 인정 — HUD/이모트바/설정/속성창 등
     // DOM UI를 클릭할 때 캐릭터가 그쪽으로 이동하던 문제 방지
     this._holdMove = false
-    this.input.on('pointerdown', (p) => {
+    this.input.on('pointerdown', (p, objsUnder) => {
       const t = p.event?.target
       this._holdMove = !t || t === this.game.canvas
+      // 꾸미기 모드: 가구가 아닌 빈 곳을 누르면 선택 해제
+      if (this.decorEditMode && !(objsUnder && objsUnder.length)) this._selectDecor(null)
     })
     this.input.on('pointerup', () => { this._holdMove = false })
     this.input.on('gameout', () => { this._holdMove = false })
@@ -94,7 +104,9 @@ export default class GameScene extends Phaser.Scene {
 
     // 채팅 등 입력창에 포커스가 있으면 이동을 동결하고 키 캡처를 풀어 글자가 정상 입력되게 함
     const ae = document.activeElement
-    const typing = !!ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.isContentEditable)
+    // 꾸미기 모드에서는 캐릭터 이동을 막아 가구 배치에 집중
+    const typing = this.decorEditMode
+      || (!!ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.isContentEditable))
     if (typing !== this._typing) {
       this._typing = typing
       if (typing) {
@@ -237,6 +249,120 @@ export default class GameScene extends Phaser.Scene {
     const uid = String(userId)
     const target = (uid === '__me__' || uid === String(this.myUserId)) ? this.player : this.otherPlayers.get(uid)
     target?.showEmote(emote)
+  }
+
+  // ── 개인 광장 꾸미기 ──────────────────────────────────
+
+  _makeDecorText(d) {
+    const emoji = DECOR_EMOJI[d.type] || '❔'
+    const t = this.add.text(d.x, d.y, emoji, { fontSize: '72px', resolution: TEXT_RESOLUTION })
+      .setOrigin(0.5)
+      .setDepth(2)            // 캐릭터(depth 5)보다 뒤
+    t.setScale((d.flip ? -1 : 1) * (d.scale || 1), d.scale || 1)
+    t.decorData = { id: d.id, type: d.type, scale: d.scale || 1, flip: !!d.flip }
+    return t
+  }
+
+  loadDecorations(list) {
+    for (const t of this.decorations.values()) t.destroy()
+    this.decorations.clear()
+    this.selectedDecorId = null
+    for (const d of list || []) {
+      const id = d.id || `d${++this._decorSeq}`
+      const t = this._makeDecorText({ ...d, id })
+      this.decorations.set(id, t)
+    }
+    if (this.decorEditMode) this._refreshDecorInteractivity()
+  }
+
+  setDecorEditMode(on) {
+    this.decorEditMode = on
+    if (!on) this._selectDecor(null)
+    this._refreshDecorInteractivity()
+  }
+
+  _refreshDecorInteractivity() {
+    for (const t of this.decorations.values()) {
+      if (this.decorEditMode) {
+        t.setInteractive({ draggable: true, useHandCursor: true })
+      } else if (t.input) {
+        this.input.setDraggable(t, false)
+        t.disableInteractive()
+      }
+    }
+    // 드래그/선택 핸들러는 1회만 등록
+    if (this.decorEditMode && !this._decorDragBound) {
+      this._decorDragBound = true
+      this.input.on('drag', (pointer, obj, dragX, dragY) => {
+        if (!obj.decorData) return
+        obj.x = Phaser.Math.Clamp(dragX, 0, this.worldWidth)
+        obj.y = Phaser.Math.Clamp(dragY, 0, this.worldHeight)
+      })
+      this.input.on('dragstart', (pointer, obj) => {
+        if (obj.decorData) this._selectDecor(obj.decorData.id)
+      })
+    }
+  }
+
+  _selectDecor(id) {
+    // 이전 선택 강조 해제
+    if (this.selectedDecorId) {
+      const prev = this.decorations.get(this.selectedDecorId)
+      prev?.setAlpha(1)
+    }
+    this.selectedDecorId = id
+    const cur = id && this.decorations.get(id)
+    if (cur) cur.setAlpha(0.6)
+    this.onDecorSelect?.(id)
+  }
+
+  addDecoration(type) {
+    const cam = this.cameras.main
+    const id = `d${++this._decorSeq}`
+    const t = this._makeDecorText({
+      id, type,
+      x: cam.midPoint.x, y: cam.midPoint.y, scale: 1, flip: false,
+    })
+    this.decorations.set(id, t)
+    if (this.decorEditMode) {
+      t.setInteractive({ draggable: true, useHandCursor: true })
+      this._selectDecor(id)
+    }
+    return id
+  }
+
+  removeSelectedDecoration() {
+    const id = this.selectedDecorId
+    if (!id) return
+    this.decorations.get(id)?.destroy()
+    this.decorations.delete(id)
+    this._selectDecor(null)
+  }
+
+  scaleSelectedDecoration(delta) {
+    const t = this.selectedDecorId && this.decorations.get(this.selectedDecorId)
+    if (!t) return
+    const s = Phaser.Math.Clamp((t.decorData.scale || 1) + delta, 0.4, 3)
+    t.decorData.scale = s
+    t.setScale((t.decorData.flip ? -1 : 1) * s, s)
+  }
+
+  flipSelectedDecoration() {
+    const t = this.selectedDecorId && this.decorations.get(this.selectedDecorId)
+    if (!t) return
+    t.decorData.flip = !t.decorData.flip
+    t.setScale((t.decorData.flip ? -1 : 1) * t.decorData.scale, t.decorData.scale)
+  }
+
+  getDecorations() {
+    return [...this.decorations.values()].map((t) => ({
+      id: t.decorData.id,
+      type: t.decorData.type,
+      x: Math.round(t.x),
+      y: Math.round(t.y),
+      scale: t.decorData.scale,
+      flip: t.decorData.flip,
+    }))
   }
 
   // 닉네임 표시 토글 (설정)

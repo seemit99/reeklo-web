@@ -13,7 +13,7 @@ const props = defineProps({
   plazaId:  { type: [String, Number], required: true }
 })
 
-const emit = defineEmits(['positionUpdate', 'proximityEnter', 'proximityLeave', 'sceneReady', 'zoomChange', 'playerContext'])
+const emit = defineEmits(['positionUpdate', 'proximityEnter', 'proximityLeave', 'sceneReady', 'zoomChange', 'playerContext', 'decorSelect'])
 
 const container = ref(null)
 let game = null
@@ -50,6 +50,7 @@ onMounted(() => {
     scene.onProximityLeave  = (uid) => emit('proximityLeave', uid)
     scene.onZoomChange      = (z)   => emit('zoomChange', z)
     scene.onPlayerContext   = (d)   => emit('playerContext', d)
+    scene.onDecorSelect     = (id)  => emit('decorSelect', id)
 
     emit('sceneReady', scene)
   })
@@ -88,7 +89,15 @@ defineExpose({
   setPlayerSpeaking: (userId, speaking) =>
     scene?.setPlayerSpeaking(userId, speaking),
   showEmote: (userId, emote) =>
-    scene?.showEmote(userId, emote)
+    scene?.showEmote(userId, emote),
+  // 광장 꾸미기
+  loadDecorations: (list) => scene?.loadDecorations(list),
+  setDecorEditMode: (on) => scene?.setDecorEditMode(on),
+  addDecoration: (type) => scene?.addDecoration(type),
+  removeSelectedDecoration: () => scene?.removeSelectedDecoration(),
+  scaleSelectedDecoration: (d) => scene?.scaleSelectedDecoration(d),
+  flipSelectedDecoration: () => scene?.flipSelectedDecoration(),
+  getDecorations: () => scene?.getDecorations() ?? []
 })
 </script>
 

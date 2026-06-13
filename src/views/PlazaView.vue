@@ -11,6 +11,7 @@
       @scene-ready="onSceneReady"
       @zoom-change="onZoomChange"
       @player-context="onPlayerContext"
+      @decor-select="onDecorSelect"
     />
 
     <!-- 캐릭터 우클릭 속성창 -->
@@ -93,7 +94,31 @@
       <button @click="goLobby">← 나가기</button>
       <span class="plaza-name">{{ roomStore.currentPlaza?.name }}</span>
       <span class="user-count">👤 {{ onlineCount }}명</span>
+      <button v-if="canDecorate" class="decor-btn" :class="{ active: decorMode }" @click="toggleDecor">
+        🛠️ {{ decorMode ? '꾸미기 종료' : '꾸미기' }}
+      </button>
       <button class="settings-btn" title="화면 설정" @click="showSettings = !showSettings">⚙️</button>
+    </div>
+
+    <!-- 광장 꾸미기 툴바 -->
+    <div v-if="decorMode" class="decor-toolbar">
+      <div class="decor-palette">
+        <button v-for="it in DECOR_ITEMS" :key="it.key" :title="it.label" @click="addDecor(it.key)">
+          {{ it.emoji }}
+        </button>
+      </div>
+      <div class="decor-controls">
+        <template v-if="decorSelected">
+          <span class="hint">선택됨 —</span>
+          <button @click="phaserRef.scaleSelectedDecoration(0.15)">크게 ＋</button>
+          <button @click="phaserRef.scaleSelectedDecoration(-0.15)">작게 －</button>
+          <button @click="phaserRef.flipSelectedDecoration()">⇄ 반전</button>
+          <button class="danger" @click="phaserRef.removeSelectedDecoration()">🗑 삭제</button>
+        </template>
+        <span v-else class="hint">가구를 골라 배치하고, 드래그로 옮기세요</span>
+        <span class="spacer" />
+        <button class="save" @click="saveDecor">💾 저장</button>
+      </div>
     </div>
 
     <!-- 화면 설정 패널 (줌은 마우스 휠로도 조절 가능) -->
@@ -192,6 +217,7 @@ import webrtcService from '@/services/webrtc'
 import { parseRigPivots, serializeRigPivots } from '@/game/CharacterRig'
 import { ZOOM_MIN, ZOOM_MAX, ZOOM_DEFAULT, IS_MOBILE, ZOOM_MOBILE_MAX_DEFAULT } from '@/game/display'
 import { EMOTES } from '@/game/emote'
+import { DECOR_ITEMS } from '@/game/decor'
 import { useFriendStore } from '@/stores/friendStore'
 import { useSettingsStore } from '@/stores/settingsStore'
 import api from '@/services/api'
@@ -343,6 +369,41 @@ function sendEmote(key) {
 
 function goSettings() {
   router.push('/settings')
+}
+
+// ── 개인 광장 꾸미기 ──────────────────────────────────
+const decorMode = ref(false)
+const decorSelected = ref(false)
+
+// 내가 소유한 개인 광장일 때만 꾸미기 가능
+const canDecorate = computed(() =>
+  roomStore.currentPlaza?.plazaType === 'PERSONAL' &&
+  String(roomStore.currentPlaza?.ownerId) === String(userStore.user?.id))
+
+function toggleDecor() {
+  decorMode.value = !decorMode.value
+  phaserRef.value?.setDecorEditMode(decorMode.value)
+  if (!decorMode.value) {
+    // 종료 시 저장본으로 복원 (미저장 변경 폐기)
+    phaserRef.value?.loadDecorations(roomStore.currentPlaza?.decorations || [])
+    decorSelected.value = false
+  }
+}
+function addDecor(key) {
+  phaserRef.value?.addDecoration(key)
+}
+function onDecorSelect(id) {
+  decorSelected.value = !!id
+}
+async function saveDecor() {
+  try {
+    const decorations = phaserRef.value?.getDecorations() ?? []
+    const res = await api.put(`/api/plazas/${plazaId}/decorations`, { decorations })
+    if (roomStore.currentPlaza) roomStore.currentPlaza.decorations = res.data.data
+    friendStore.toast('광장을 저장했어요')
+  } catch (e) {
+    friendStore.toast(e.response?.data?.message ?? '저장 실패')
+  }
 }
 
 // 설정 변경 → 게임 화면 즉시 반영 (닉네임 표시)
@@ -588,6 +649,8 @@ function onSceneReady() {
   setTimeout(() => {
     phaserRef.value?.applyMyCharacterParts(myParts, myLayers, myRig)
     phaserRef.value?.setNicknamesVisible(settingsStore.settings.showNicknames)
+    // 광장 꾸미기 배치 렌더 (방문자도 보임)
+    phaserRef.value?.loadDecorations(roomStore.currentPlaza?.decorations || [])
   }, 300)
 }
 
@@ -794,6 +857,44 @@ async function goLobby() {
   background: #0f3460; border: 1px solid #333; border-radius: 6px;
   color: #fff; padding: 9px 12px; outline: none; width: 100%; font-family: inherit;
 }
+
+.decor-btn {
+  background: #7c3aed; border: none; border-radius: 6px;
+  color: #fff; padding: 6px 12px; cursor: pointer; font-size: 13px;
+}
+.decor-btn.active { background: #ef4444; }
+
+/* 꾸미기 툴바 */
+.decor-toolbar {
+  position: absolute;
+  left: 50%; bottom: 16px; transform: translateX(-50%);
+  width: min(640px, 94vw);
+  background: rgba(22, 33, 62, 0.95);
+  backdrop-filter: blur(6px);
+  border: 1px solid #7c3aed;
+  border-radius: 12px;
+  padding: 10px;
+  z-index: 30;
+  display: flex; flex-direction: column; gap: 8px;
+}
+.decor-palette {
+  display: flex; flex-wrap: wrap; gap: 4px;
+  max-height: 96px; overflow-y: auto;
+}
+.decor-palette button {
+  background: #0f3460; border: 1px solid #333; border-radius: 8px;
+  font-size: 24px; padding: 4px 8px; cursor: pointer;
+}
+.decor-palette button:hover { border-color: #7c3aed; transform: scale(1.1); }
+.decor-controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.decor-controls .hint { color: #999; font-size: 0.78rem; }
+.decor-controls .spacer { flex: 1; }
+.decor-controls button {
+  background: #0f3460; border: 1px solid #444; border-radius: 6px;
+  color: #ccc; padding: 6px 10px; cursor: pointer; font-size: 0.8rem;
+}
+.decor-controls button.danger { color: #f87171; border-color: #7a3030; }
+.decor-controls button.save { background: #7c3aed; border-color: #7c3aed; color: #fff; }
 
 .settings-btn {
   background: none !important;
