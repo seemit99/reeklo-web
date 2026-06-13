@@ -69,6 +69,21 @@
         </label>
       </section>
 
+      <!-- 프로필 -->
+      <section>
+        <h3>🪪 프로필</h3>
+        <label class="row col">
+          <span>자기소개</span>
+          <textarea v-model="profileForm.bio" rows="2" maxlength="200" placeholder="다른 유저에게 보여질 소개" />
+        </label>
+        <label class="row">
+          <span>주력 게임</span>
+          <input v-model="profileForm.mainGame" maxlength="50" placeholder="예: 발로란트" />
+        </label>
+        <button class="btn primary" @click="saveProfile">프로필 저장</button>
+        <p v-if="profileMsg" class="hint">{{ profileMsg }}</p>
+      </section>
+
       <!-- 계정 -->
       <section>
         <h3>🔐 계정</h3>
@@ -91,13 +106,38 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import api from '@/services/api'
 import { useSettingsStore } from '@/stores/settingsStore'
+import { useUserStore } from '@/stores/userStore'
 
 const settingsStore = useSettingsStore()
+const userStore = useUserStore()
 const s = computed(() => settingsStore.settings)
 const saved = ref(false)
+
+// 프로필 (bio / 주력 게임)
+const profileForm = reactive({ bio: '', mainGame: '' })
+const profileMsg = ref('')
+onMounted(async () => {
+  try {
+    const res = await api.get('/api/users/me')
+    profileForm.bio = res.data.data.bio ?? ''
+    profileForm.mainGame = res.data.data.mainGame ?? ''
+  } catch { /* 무시 */ }
+})
+async function saveProfile() {
+  try {
+    const res = await api.put('/api/users/me/profile', {
+      bio: profileForm.bio,
+      mainGame: profileForm.mainGame,
+    })
+    profileMsg.value = res.data.message
+    setTimeout(() => { profileMsg.value = '' }, 2000)
+  } catch (e) {
+    profileMsg.value = e.response?.data?.message ?? '저장 실패'
+  }
+}
 
 const showPwChange = ref(false)
 const pw = ref({ current: '', next: '', confirm: '' })
@@ -175,6 +215,13 @@ section h3 { font-size: 0.95rem; color: #a78bfa; margin-bottom: 12px; }
   font-size: 0.9rem;
   cursor: pointer;
 }
+.row.col { flex-direction: column; align-items: stretch; }
+.row.col span { margin-bottom: 6px; }
+.row textarea, .row input {
+  background: #0f3460; border: 1px solid #444; border-radius: 6px;
+  color: #fff; padding: 8px 10px; outline: none; font-family: inherit; width: 100%;
+}
+.row input { max-width: 200px; }
 .row span { display: flex; flex-direction: column; gap: 2px; }
 .row small { color: #777; font-size: 0.75rem; }
 .row input[type='checkbox'] { width: 18px; height: 18px; accent-color: #7c3aed; cursor: pointer; }

@@ -82,7 +82,13 @@ defineExpose({
   setZoom: (z) =>
     scene?.setUserZoom(z),
   setNicknamesVisible: (v) =>
-    scene?.setNicknamesVisible(v)
+    scene?.setNicknamesVisible(v),
+  setMyUserId: (id) =>
+    scene?.setMyUserId(id),
+  setPlayerSpeaking: (userId, speaking) =>
+    scene?.setPlayerSpeaking(userId, speaking),
+  showEmote: (userId, emote) =>
+    scene?.showEmote(userId, emote)
 })
 </script>
 

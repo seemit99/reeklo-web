@@ -1,6 +1,7 @@
 import Phaser from 'phaser'
 import CharacterRig from './CharacterRig'
 import { TEXT_RESOLUTION } from './display'
+import { showEmoteAbove } from './emote'
 
 export default class Player {
   constructor(scene, x, y, nickname = '나') {
@@ -119,6 +120,10 @@ export default class Player {
     this.bubbleTimer = setTimeout(() => {
       this.bubbleText.setVisible(false)
     }, 4000)
+  }
+
+  showEmote(emote) {
+    showEmoteAbove(this.scene, this.sprite, emote)
   }
 
   getPosition() {

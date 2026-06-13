@@ -8,7 +8,7 @@
 export function toSubscribeEvent(destination) {
   if (/^\/user\/queue\/plaza\/[^/]+\/roster$/.test(destination)) return 'plaza:roster'
   if (destination === '/user/queue/webrtc') return 'webrtc:signal'
-  const plaza = destination.match(/^\/topic\/plaza\/[^/]+\/(positions|chat|users)$/)
+  const plaza = destination.match(/^\/topic\/plaza\/[^/]+\/(positions|chat|users|emote)$/)
   if (plaza) return `plaza:${plaza[1]}`
   if (/^\/topic\/room\/[^/]+\/chat$/.test(destination)) return 'room:chat'
   if (/^\/topic\/room\/[^/]+$/.test(destination)) return 'room:event'
@@ -17,7 +17,7 @@ export function toSubscribeEvent(destination) {
 
 // 발행 destination + body → [이벤트명, payload]
 export function toEmit(destination, body) {
-  let m = destination.match(/^\/app\/plaza\/([^/]+)\/(join|leave|position|chat)$/)
+  let m = destination.match(/^\/app\/plaza\/([^/]+)\/(join|leave|position|chat|emote)$/)
   if (m) return [`plaza:${m[2]}`, { plazaId: m[1], ...body }]
   m = destination.match(/^\/app\/room\/([^/]+)\/(join|leave|chat)$/)
   if (m) return [`room:${m[2]}`, { roomId: m[1], ...body }]

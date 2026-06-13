@@ -18,6 +18,73 @@ class WebRTCService {
     this.enabled = true           // 음성 채팅 마스터 토글
     this.micMuted = false
     this.volume = 1
+    // 말하는 사람 감지
+    this.audioContext = null
+    this.analysers = new Map()    // uid → {analyser, data, speaking}
+    this.speakingTimer = null
+    this.onSpeakingChange = null  // (uid, speaking) => void
+    this.mutedUsers = new Set()   // 로컬 음소거한 상대 uid
+  }
+
+  /** 특정 유저 음소거(로컬) — 그 사람 음성만 안 들리게 */
+  setUserMuted(uid, muted) {
+    const id = String(uid)
+    if (muted) this.mutedUsers.add(id)
+    else this.mutedUsers.delete(id)
+    const el = this.audioEls.get(id)
+    if (el) el.muted = muted
+  }
+  isUserMuted(uid) {
+    return this.mutedUsers.has(String(uid))
+  }
+
+  // ── 말하는 사람 감지 (AudioContext RMS) ──────────────
+  _monitorStream(uid, stream) {
+    try {
+      if (!this.audioContext) this.audioContext = new (window.AudioContext || window.webkitAudioContext)()
+      const src = this.audioContext.createMediaStreamSource(stream)
+      const analyser = this.audioContext.createAnalyser()
+      analyser.fftSize = 512
+      src.connect(analyser)
+      this.analysers.set(String(uid), { analyser, data: new Uint8Array(analyser.frequencyBinCount), speaking: false })
+      this._startSpeakingLoop()
+    } catch (e) {
+      console.warn('[WebRTC] 오디오 분석 실패:', e.message)
+    }
+  }
+
+  _startSpeakingLoop() {
+    if (this.speakingTimer) return
+    this.speakingTimer = setInterval(() => {
+      for (const [uid, m] of this.analysers) {
+        m.analyser.getByteTimeDomainData(m.data)
+        // RMS 편차 계산 (128 중심)
+        let sum = 0
+        for (let i = 0; i < m.data.length; i++) {
+          const v = (m.data[i] - 128) / 128
+          sum += v * v
+        }
+        const rms = Math.sqrt(sum / m.data.length)
+        // 내가 마이크 음소거면 내 말하기 표시 안 함
+        const isMe = uid === this.myUserId
+        const speaking = rms > 0.04 && !(isMe && this.micMuted)
+        if (speaking !== m.speaking) {
+          m.speaking = speaking
+          this.onSpeakingChange?.(uid, speaking)
+        }
+      }
+    }, 120)
+  }
+
+  _stopMonitor(uid) {
+    const id = String(uid)
+    const m = this.analysers.get(id)
+    if (m?.speaking) this.onSpeakingChange?.(id, false)
+    this.analysers.delete(id)
+    if (this.analysers.size === 0 && this.speakingTimer) {
+      clearInterval(this.speakingTimer)
+      this.speakingTimer = null
+    }
   }
 
   /** 음성 채팅 켜기/끄기 — 끄면 모든 연결 해제, 이후 근접해도 연결 안 함 */
@@ -47,6 +114,8 @@ class WebRTCService {
       this.localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false })
       // 설정 반영 (음소거 상태로 시작할 수 있음)
       this.localStream.getAudioTracks().forEach((t) => { t.enabled = !this.micMuted })
+      // 내 말하기 감지 (마이크는 음소거여도 track.enabled로 송출만 막음 — 분석은 가능)
+      this._monitorStream(this.myUserId, this.localStream)
     } catch (e) {
       console.warn('[WebRTC] 마이크 권한 없음:', e.message)
     }
@@ -99,12 +168,18 @@ class WebRTCService {
       audio.srcObject = null
       this.audioEls.delete(uid)
     }
+    this._stopMonitor(uid)
   }
 
   /** 모든 연결 해제 */
   destroy() {
     this.signalSub?.unsubscribe()
     for (const uid of [...this.peers.keys()]) this.disconnect(uid)
+    this._stopMonitor(this.myUserId)
+    if (this.speakingTimer) { clearInterval(this.speakingTimer); this.speakingTimer = null }
+    this.analysers.clear()
+    this.audioContext?.close().catch(() => {})
+    this.audioContext = null
     this.localStream?.getTracks().forEach(t => t.stop())
     this.localStream = null
   }
@@ -127,8 +202,10 @@ class WebRTCService {
       const audio = new Audio()
       audio.srcObject = e.streams[0]
       audio.volume = this.volume
+      audio.muted = this.mutedUsers.has(uid)
       audio.play().catch(() => {})
       this.audioEls.set(uid, audio)
+      this._monitorStream(uid, e.streams[0])   // 상대 말하기 감지
     }
 
     return pc

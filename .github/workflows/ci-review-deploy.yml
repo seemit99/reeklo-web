@@ -1,0 +1,134 @@
+name: CI → Opus Review → Deploy
+
+on:
+  push:
+    branches: [develop, 'feature/**']
+  pull_request:
+    branches: [develop]
+
+env:
+  NODE_VERSION: '22'
+  GCP_VM_IP: '34.64.244.91'
+  DEPLOY_PATH: '/home/jwpark429/reeklo-wep'
+
+jobs:
+  # ========== 1. 빌드 ==========
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+        env:
+          VITE_API_BASE_URL: https://reeklo.com
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+  # ========== 2. Opus 코드 리뷰 (PR만) ==========
+  opus-review:
+    if: github.event_name == 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Get diff
+        id: diff
+        run: |
+          echo "DIFF<<EOFMARKER" >> $GITHUB_OUTPUT
+          git diff origin/${{ github.base_ref }}...HEAD -- '*.vue' '*.js' '*.ts' '*.css' | head -3000 >> $GITHUB_OUTPUT
+          echo "EOFMARKER" >> $GITHUB_OUTPUT
+
+      - name: Claude Opus Review
+        id: review
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          RESPONSE=$(curl -s https://api.anthropic.com/v1/messages \
+            -H "Content-Type: application/json" \
+            -H "x-api-key: $ANTHROPIC_API_KEY" \
+            -H "anthropic-version: 2023-06-01" \
+            -d "{
+              \"model\": \"claude-sonnet-4-6-20250514\",
+              \"max_tokens\": 2000,
+              \"messages\": [{
+                \"role\": \"user\",
+                \"content\": \"당신은 시니어 프론트엔드 코드 리뷰어입니다. Vue.js + Phaser.js 프로젝트의 PR diff를 리뷰하세요.\n\nDiff:\n${{ steps.diff.outputs.DIFF }}\n\n리뷰 형식:\n- VERDICT: APPROVE 또는 REQUEST_CHANGES\n- SUMMARY: 1줄 요약\n- ISSUES: 구체적 이슈\n- SUGGESTIONS: 개선 제안\"
+              }]
+            }")
+
+          echo "REVIEW<<EOFMARKER" >> $GITHUB_OUTPUT
+          echo "$RESPONSE" | jq -r '.content[0].text // "리뷰 생성 실패"' >> $GITHUB_OUTPUT
+          echo "EOFMARKER" >> $GITHUB_OUTPUT
+
+      - name: Post review comment
+        uses: actions/github-script@v7
+        with:
+          script: |
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: `## 🤖 Opus Code Review\n\n${{ steps.review.outputs.REVIEW }}`
+            })
+
+  # ========== 3. GCP 배포 (develop 브랜치 push) ==========
+  deploy:
+    if: github.ref == 'refs/heads/develop' && github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+      - name: Deploy to GCP
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.GCP_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          echo "$SSH_PRIVATE_KEY" > ~/.ssh/id_rsa
+          chmod 600 ~/.ssh/id_rsa
+          ssh-keyscan -H ${{ env.GCP_VM_IP }} >> ~/.ssh/known_hosts 2>/dev/null
+
+          # dist 전송
+          rsync -avz --delete dist/ jwpark429@${{ env.GCP_VM_IP }}:${{ env.DEPLOY_PATH }}/dist/
+
+          # Nginx 리로드
+          ssh jwpark429@${{ env.GCP_VM_IP }} << 'DEPLOY'
+            sudo nginx -t && sudo systemctl reload nginx
+            echo "✅ Frontend deploy success"
+          DEPLOY
+
+      - name: Notify Slack
+        if: always()
+        env:
+          SLACK_WEBHOOK: ${{ secrets.SLACK_WEBHOOK }}
+        run: |
+          STATUS="${{ job.status }}"
+          if [ "$STATUS" = "success" ]; then
+            EMOJI="✅"
+          else
+            EMOJI="❌"
+          fi
+          curl -s -X POST "$SLACK_WEBHOOK" \
+            -H 'Content-type: application/json' \
+            -d "{\"text\": \"${EMOJI} [reeklo-wep] 배포 ${STATUS}\nCommit: ${{ github.sha }}\nBy: ${{ github.actor }}\"}" || true

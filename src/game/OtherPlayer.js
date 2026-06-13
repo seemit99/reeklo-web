@@ -1,5 +1,6 @@
 import CharacterRig from './CharacterRig'
 import { TEXT_RESOLUTION } from './display'
+import { showEmoteAbove } from './emote'
 
 export default class OtherPlayer {
   constructor(scene, x, y, userId, nickname = '???') {
@@ -77,6 +78,10 @@ export default class OtherPlayer {
     this.bubbleTimer = setTimeout(() => {
       this.bubbleText.setVisible(false)
     }, 4000)
+  }
+
+  showEmote(emote) {
+    showEmoteAbove(this.scene, this.sprite, emote)
   }
 
   destroy() {

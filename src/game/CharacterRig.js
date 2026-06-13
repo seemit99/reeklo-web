@@ -56,9 +56,19 @@ export default class CharacterRig {
     this.t = 0
     this.moveAmount = 0   // 0=idle ↔ 1=walk (부드러운 전환)
     this.flipped = false
+    this.speaking = false
 
     const CW = RIG_SPEC.canvasWidth
     const CH = RIG_SPEC.canvasHeight
+
+    // 말하는 중 초록 발광 아우라 (모든 파츠 뒤) — 기본 숨김
+    this.glow = scene.add.image(0, CH * 0.1, CharacterRig._ensureGlowTexture(scene))
+      .setOrigin(0.5)
+      .setVisible(false)
+      .setBlendMode(Phaser.BlendModes.ADD)
+    this.glow.setDisplaySize(CW * 1.7, CH * 1.5)
+    this.container.add(this.glow)
+
     for (const slot of [...RIG_SPEC.zOrder, 'accessory']) {
       const pivot = RIG_SPEC.parts[slot].pivot
       // 악세서리는 기본 파츠가 없음 — 빈 텍스처로 만들어 숨겨두고 파츠 적용 시 표시
@@ -161,6 +171,31 @@ export default class CharacterRig {
   setPosition(x, y) { this.container.setPosition(x, y) }
   setDepth(d) { this.container.setDepth(d); return this }
 
+  /** 초록 발광 텍스처 1회 생성 (라디얼 그라데이션) */
+  static _ensureGlowTexture(scene) {
+    const key = 'speak_glow'
+    if (scene.textures.exists(key)) return key
+    const size = 256
+    const c = document.createElement('canvas')
+    c.width = c.height = size
+    const ctx = c.getContext('2d')
+    const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2)
+    g.addColorStop(0, 'rgba(74, 222, 128, 0.9)')
+    g.addColorStop(0.45, 'rgba(34, 197, 94, 0.45)')
+    g.addColorStop(1, 'rgba(34, 197, 94, 0)')
+    ctx.fillStyle = g
+    ctx.fillRect(0, 0, size, size)
+    scene.textures.addCanvas(key, c)
+    return key
+  }
+
+  /** 말하는 중 상태 토글 — 초록 아우라 표시/숨김 */
+  setSpeaking(on) {
+    if (this.speaking === on) return
+    this.speaking = on
+    this.glow.setVisible(on)
+  }
+
   /** 캐릭터 영역 우클릭 콜백 등록 (컨텍스트 메뉴용) */
   makeInteractive(onRightClick) {
     const CW = RIG_SPEC.canvasWidth
@@ -183,6 +218,12 @@ export default class CharacterRig {
   /** 매 프레임 호출. moving=true면 걷기, 아니면 idle 애니메이션 */
   update(deltaMs, moving) {
     this.t += deltaMs
+
+    // 말하는 중이면 아우라를 부드럽게 맥동 (라디얼 글로우라 좌우반전 영향 없음)
+    if (this.speaking) {
+      this.glow.setAlpha(0.75 + Math.sin(this.t / 140) * 0.25)
+    }
+
     const target = moving ? 1 : 0
     this.moveAmount += (target - this.moveAmount) * Math.min(1, deltaMs / 120)
     const m = this.moveAmount

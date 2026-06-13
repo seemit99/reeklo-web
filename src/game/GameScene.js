@@ -25,7 +25,10 @@ export default class GameScene extends Phaser.Scene {
 
     this.userZoom = ZOOM_DEFAULT  // 사용자 체감 배율 (카메라 실제 줌 = userZoom * DPR)
     this.showNicknames = true
+    this.myUserId = null
   }
+
+  setMyUserId(id) { this.myUserId = String(id) }
 
   preload() {
     CharacterRig.preload(this)
@@ -207,6 +210,23 @@ export default class GameScene extends Phaser.Scene {
       this.otherPlayers.get(userId).destroy()
       this.otherPlayers.delete(userId)
     }
+  }
+
+  // 말하는 사람 초록 발광 (Vue ← WebRTC). userId가 내 id 또는 '__me__'면 내 캐릭터
+  setPlayerSpeaking(userId, speaking) {
+    const uid = String(userId)
+    if (uid === '__me__' || uid === String(this.myUserId)) {
+      this.player?.rig.setSpeaking(speaking)
+    } else {
+      this.otherPlayers.get(uid)?.rig.setSpeaking(speaking)
+    }
+  }
+
+  // 이모트 표시 (Vue → Scene)
+  showEmote(userId, emote) {
+    const uid = String(userId)
+    const target = (uid === '__me__' || uid === String(this.myUserId)) ? this.player : this.otherPlayers.get(uid)
+    target?.showEmote(emote)
   }
 
   // 닉네임 표시 토글 (설정)

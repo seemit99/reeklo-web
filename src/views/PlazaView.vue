@@ -13,24 +13,79 @@
       @player-context="onPlayerContext"
     />
 
-    <!-- 캐릭터 우클릭 메뉴 -->
+    <!-- 캐릭터 우클릭 속성창 -->
     <div
       v-if="ctxMenu"
       class="ctx-menu"
       :style="{ left: ctxMenu.x + 'px', top: ctxMenu.y + 'px' }"
       @click.stop
     >
-      <div class="ctx-title">{{ ctxMenu.nickname }}</div>
+      <div class="ctx-title">
+        <span class="dot" :class="{ on: true }" />{{ ctxMenu.nickname }}
+      </div>
+      <button @click="ctxProfile">🪪 프로필 보기</button>
       <button v-if="!friendStore.friendIds.has(String(ctxMenu.userId))" @click="ctxAddFriend">
         ➕ 친구 추가
       </button>
       <button @click="ctxWhisper">💬 귓속말</button>
       <button @click="ctxVisitPlaza">🏠 개인 광장 방문</button>
+      <button @click="ctxToggleMute">
+        {{ isUserMuted(ctxMenu.userId) ? '🔊 음소거 해제' : '🔇 음소거' }}
+      </button>
       <button
         v-if="!friendStore.blockedIds.has(String(ctxMenu.userId))"
         class="danger" @click="ctxBlock"
       >🚫 차단</button>
       <button v-else @click="ctxUnblock">차단 해제</button>
+      <button class="danger" @click="ctxReport">🚨 신고하기</button>
+    </div>
+
+    <!-- 프로필 모달 -->
+    <div v-if="profile" class="modal-overlay" @click.self="profile = null">
+      <div class="profile-card">
+        <button class="close" @click="profile = null">✕</button>
+        <div class="profile-avatar">{{ profile.nickname?.[0] ?? '?' }}</div>
+        <h3>{{ profile.nickname }}</h3>
+        <p class="profile-username">@{{ profile.username }}
+          <span class="dot" :class="{ on: profile.online }" />{{ profile.online ? '온라인' : '오프라인' }}
+        </p>
+        <p v-if="profile.mainGame" class="profile-game">🎮 {{ profile.mainGame }}</p>
+        <p class="profile-bio">{{ profile.bio || '자기소개가 없습니다.' }}</p>
+        <p class="profile-since">가입 {{ formatDate(profile.createdAt) }}</p>
+        <div class="profile-actions" v-if="String(profile.id) !== String(userStore.user?.id)">
+          <button v-if="!friendStore.friendIds.has(String(profile.id))" @click="profileAddFriend">친구 추가</button>
+          <button @click="profileWhisper">귓속말</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 신고 모달 -->
+    <div v-if="reportTarget" class="modal-overlay" @click.self="reportTarget = null">
+      <div class="modal report-modal">
+        <h3>🚨 {{ reportTarget.nickname }} 신고</h3>
+        <select v-model="reportForm.reason">
+          <option value="ABUSE">욕설/비방</option>
+          <option value="SPAM">스팸/도배</option>
+          <option value="INAPPROPRIATE">부적절한 콘텐츠</option>
+          <option value="HARASSMENT">괴롭힘</option>
+          <option value="ETC">기타</option>
+        </select>
+        <textarea v-model="reportForm.detail" placeholder="상세 내용 (선택)" rows="3" maxlength="500" />
+        <div class="modal-actions">
+          <button @click="reportTarget = null">취소</button>
+          <button class="primary" @click="submitReport">신고하기</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 이모트 바 -->
+    <div class="emote-bar">
+      <button
+        v-for="e in EMOTES"
+        :key="e.key"
+        :title="e.label"
+        @click="sendEmote(e.key)"
+      >{{ e.emoji }}</button>
     </div>
 
     <!-- HUD -->
@@ -136,9 +191,11 @@ import { useCharacterStore }  from '@/stores/characterStore'
 import webrtcService from '@/services/webrtc'
 import { parseRigPivots, serializeRigPivots } from '@/game/CharacterRig'
 import { ZOOM_MIN, ZOOM_MAX, ZOOM_DEFAULT } from '@/game/display'
+import { EMOTES } from '@/game/emote'
 import { useFriendStore } from '@/stores/friendStore'
 import { useSettingsStore } from '@/stores/settingsStore'
-import { inject, watch } from 'vue'
+import api from '@/services/api'
+import { inject, watch, reactive } from 'vue'
 
 const route  = useRoute()
 const router = useRouter()
@@ -214,6 +271,76 @@ async function ctxUnblock() {
   closeCtx()
 }
 
+// 로컬 음소거 (그 사람 음성만 안 들림)
+function isUserMuted(uid) {
+  return webrtcService.isUserMuted(uid)
+}
+function ctxToggleMute() {
+  const uid = ctxMenu.value.userId
+  const next = !webrtcService.isUserMuted(uid)
+  webrtcService.setUserMuted(uid, next)
+  friendStore.toast(next ? '음소거했습니다.' : '음소거를 해제했습니다.')
+  closeCtx()
+}
+
+// 프로필 보기
+const profile = ref(null)
+async function ctxProfile() {
+  const uid = ctxMenu.value.userId
+  closeCtx()
+  try {
+    const res = await api.get(`/api/users/${uid}/profile`)
+    profile.value = res.data.data
+  } catch {
+    friendStore.toast('프로필을 불러오지 못했습니다.')
+  }
+}
+async function profileAddFriend() {
+  try {
+    const res = await friendStore.sendRequest({ targetUserId: Number(profile.value.id) })
+    friendStore.toast(res.message)
+  } catch (e) {
+    friendStore.toast(e.response?.data?.message ?? '요청 실패')
+  }
+}
+function profileWhisper() {
+  friendsPanel.value?.openWhisperWith(profile.value.id, profile.value.nickname)
+  profile.value = null
+}
+function formatDate(d) {
+  return d ? new Date(d).toLocaleDateString('ko-KR') : ''
+}
+
+// 신고
+const reportTarget = ref(null)
+const reportForm = reactive({ reason: 'ABUSE', detail: '' })
+function ctxReport() {
+  reportTarget.value = { userId: ctxMenu.value.userId, nickname: ctxMenu.value.nickname }
+  reportForm.reason = 'ABUSE'
+  reportForm.detail = ''
+  closeCtx()
+}
+async function submitReport() {
+  try {
+    await api.post('/api/friends/reports', {
+      targetUserId: Number(reportTarget.value.userId),
+      reason: reportForm.reason,
+      detail: reportForm.detail || undefined,
+      context: 'plaza',
+    })
+    friendStore.toast('신고가 접수되었습니다.')
+  } catch (e) {
+    friendStore.toast(e.response?.data?.message ?? '신고 실패')
+  }
+  reportTarget.value = null
+}
+
+// 이모트 전송 (로컬 즉시 표시 + 브로드캐스트)
+function sendEmote(key) {
+  phaserRef.value?.showEmote('__me__', key)
+  socketStore.publish(`/app/plaza/${plazaId}/emote`, { emote: key })
+}
+
 function goSettings() {
   router.push('/settings')
 }
@@ -250,11 +377,12 @@ let chatSub     = null
 let userJoinSub = null
 let userLeftSub = null
 let rosterSub   = null
+let emoteSub    = null
 let offReconnect = null
 
 // 재연결 시: 죽은 구독 정리 → 다른 플레이어 제거 → 재구독 + 재입장
 async function recoverConnection() {
-  ;[positionSub, chatSub, userJoinSub, userLeftSub, rosterSub].forEach((s) => {
+  ;[positionSub, chatSub, userJoinSub, userLeftSub, rosterSub, emoteSub].forEach((s) => {
     try { s?.unsubscribe() } catch { /* 이미 죽은 구독 */ }
   })
   for (const id of onlineUsers.value.keys()) phaserRef.value?.removeOtherPlayer(id)
@@ -316,6 +444,8 @@ onUnmounted(() => {
   userJoinSub?.unsubscribe()
   userLeftSub?.unsubscribe()
   rosterSub?.unsubscribe()
+  emoteSub?.unsubscribe()
+  webrtcService.onSpeakingChange = null
   webrtcService.destroy()
   // 소켓은 끊지 않음 — 전역(친구/귓속말)이 계속 사용
 })
@@ -403,6 +533,16 @@ function subscribeAll() {
     }
   )
 
+  // 이모트 수신 → 해당 캐릭터 위에 표시 (내 것은 로컬 에코로 이미 표시했으므로 제외)
+  emoteSub = socketStore.subscribe(
+    `/topic/plaza/${id}/emote`,
+    (msg) => {
+      const { userId, emote } = JSON.parse(msg.body)
+      if (userId === String(userStore.user?.id)) return
+      phaserRef.value?.showEmote(userId, emote)
+    }
+  )
+
   // 입장 알림 전송 (캐릭터 파츠 + 레이어 순서 + 뼈대 조정값 포함)
   socketStore.publish(`/app/plaza/${id}/join`, {
     userId:     String(userStore.user?.id),
@@ -433,6 +573,11 @@ function getMyEquippedParts() {
 function onSceneReady() {
   // 저장해둔 화면 줌 복원 (create 전이면 Scene이 값을 보관했다가 적용)
   applyZoom()
+  // 말하는 사람 초록 발광을 위해 내 userId 등록 + WebRTC 감지 콜백 연결
+  phaserRef.value?.setMyUserId(userStore.user?.id)
+  webrtcService.onSpeakingChange = (uid, speaking) => {
+    phaserRef.value?.setPlayerSpeaking(uid, speaking)
+  }
   // 씬 준비 완료 후 내 캐릭터 파츠 + 레이어 순서 + 뼈대 조정값 적용
   const myParts = getMyEquippedParts()
   const myLayers = [...characterStore.layerOrder]
@@ -571,6 +716,82 @@ async function goLobby() {
 }
 .ctx-menu button:hover { background: #0f3460; }
 .ctx-menu button.danger { color: #f87171; }
+.ctx-title .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #555; margin-right: 6px; }
+.ctx-title .dot.on { background: #22c55e; }
+
+/* 이모트 바 */
+.emote-bar {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 4px;
+  background: rgba(22, 33, 62, 0.85);
+  backdrop-filter: blur(6px);
+  border: 1px solid #333;
+  border-radius: 12px;
+  padding: 6px 8px;
+  z-index: 12;
+}
+.emote-bar button {
+  background: none;
+  border: none;
+  font-size: 22px;
+  cursor: pointer;
+  padding: 4px 6px;
+  border-radius: 8px;
+  transition: transform 0.1s, background 0.1s;
+}
+.emote-bar button:hover { background: #0f3460; transform: scale(1.2); }
+
+/* 프로필 카드 */
+.profile-card {
+  position: relative;
+  background: #16213e;
+  border: 1px solid #333;
+  border-radius: 16px;
+  padding: 28px 24px 22px;
+  width: 300px;
+  text-align: center;
+  color: #fff;
+}
+.profile-card .close {
+  position: absolute; top: 12px; right: 14px;
+  background: none; border: none; color: #888; cursor: pointer; font-size: 1.1rem;
+}
+.profile-avatar {
+  width: 72px; height: 72px;
+  margin: 0 auto 12px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #7c3aed, #a78bfa);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 32px; font-weight: bold;
+}
+.profile-card h3 { font-size: 1.2rem; margin-bottom: 4px; }
+.profile-username { color: #888; font-size: 0.82rem; margin-bottom: 10px; }
+.profile-username .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #555; margin: 0 4px 0 8px; }
+.profile-username .dot.on { background: #22c55e; }
+.profile-game { color: #a78bfa; font-size: 0.88rem; margin-bottom: 8px; }
+.profile-bio {
+  color: #ccc; font-size: 0.88rem; margin: 10px 0;
+  background: #0f3460; border-radius: 8px; padding: 12px; min-height: 40px;
+}
+.profile-since { color: #666; font-size: 0.75rem; margin-bottom: 14px; }
+.profile-actions { display: flex; gap: 8px; }
+.profile-actions button {
+  flex: 1;
+  background: #7c3aed; border: none; border-radius: 8px;
+  color: #fff; padding: 9px; cursor: pointer; font-size: 0.85rem;
+}
+.profile-actions button:hover { background: #6d28d9; }
+
+/* 신고 모달 */
+.report-modal { width: 340px; }
+.report-modal select, .report-modal textarea {
+  background: #0f3460; border: 1px solid #333; border-radius: 6px;
+  color: #fff; padding: 9px 12px; outline: none; width: 100%; font-family: inherit;
+}
 
 .settings-btn {
   background: none !important;
