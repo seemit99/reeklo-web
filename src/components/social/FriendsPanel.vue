@@ -10,6 +10,19 @@
     <div v-for="t in friendStore.toasts" :key="t.id" class="toast">{{ t.message }}</div>
   </div>
 
+  <!-- 받은 초대 카드 (참가/거절) -->
+  <div class="invite-stack">
+    <div v-for="iv in friendStore.invites" :key="iv.id" class="invite-card">
+      <div class="invite-text">
+        🔔 <b>{{ iv.fromNickname }}</b>님이 {{ iv.kind === 'room' ? '방' : '광장' }}<span v-if="iv.targetName"> "{{ iv.targetName }}"</span>에 초대했어요
+      </div>
+      <div class="invite-actions">
+        <button class="ok" @click="acceptInvite(iv)">참가</button>
+        <button @click="friendStore.dismissInvite(iv.id)">거절</button>
+      </div>
+    </div>
+  </div>
+
   <transition name="panel-slide">
     <div v-if="open" class="friends-panel">
       <!-- 귓속말 스레드 화면 -->
@@ -74,6 +87,7 @@
                 <button class="mini" title="귓속말" @click="openWhisper(f)">
                   💬<span v-if="unreadOf(f.userId)" class="mini-badge">{{ unreadOf(f.userId) }}</span>
                 </button>
+                <button v-if="f.online && myLocation" class="mini" title="내 위치로 초대" @click="invite(f)">🔔</button>
                 <button class="mini" title="광장 방문" @click="visitPlaza(f.userId)">🏠</button>
                 <button class="mini danger" title="친구 삭제" @click="removeFriend(f)">✕</button>
               </span>
@@ -124,14 +138,39 @@
 
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import api from '@/services/api'
 import { useFriendStore } from '@/stores/friendStore'
 import { useSocketStore } from '@/stores/socketStore'
+import { useRoomStore } from '@/stores/roomStore'
 
+const route = useRoute()
 const router = useRouter()
 const friendStore = useFriendStore()
 const socketStore = useSocketStore()
+const roomStore = useRoomStore()
+
+// 내 현재 위치 (광장/방) — 초대 발신용. 로비/설정 등에선 null
+const myLocation = computed(() => {
+  if (route.name === 'Plaza') {
+    return { kind: 'plaza', id: route.params.id, name: roomStore.currentPlaza?.name }
+  }
+  if (route.name === 'Room') {
+    return { kind: 'room', id: route.params.id, name: roomStore.currentRoom?.title }
+  }
+  return null
+})
+
+function invite(f) {
+  friendStore.sendInvite(socketStore.client, f.userId, myLocation.value)
+}
+
+function acceptInvite(iv) {
+  friendStore.dismissInvite(iv.id)
+  open.value = false
+  const path = `/${iv.kind}/${iv.targetId}`
+  if (route.fullPath !== path) router.push(path)
+}
 
 const open = ref(false)
 const tab = ref('friends')
@@ -393,6 +432,35 @@ defineExpose({
   background: #7c3aed; border: none; border-radius: 8px;
   color: #fff; padding: 0 14px; cursor: pointer;
 }
+
+/* 초대 카드 */
+.invite-stack {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 220;
+  width: min(340px, 92vw);
+}
+.invite-card {
+  background: #16213e;
+  border: 1px solid #7c3aed;
+  border-radius: 12px;
+  padding: 12px 14px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+.invite-text { color: #e0e0ff; font-size: 0.88rem; margin-bottom: 10px; }
+.invite-actions { display: flex; gap: 8px; }
+.invite-actions button {
+  flex: 1;
+  background: #0f3460; border: 1px solid #444; border-radius: 8px;
+  color: #ccc; padding: 8px; cursor: pointer; font-size: 0.85rem;
+}
+.invite-actions button.ok { background: #7c3aed; border-color: #7c3aed; color: #fff; }
+.invite-actions button:hover { filter: brightness(1.15); }
 
 .panel-slide-enter-active, .panel-slide-leave-active { transition: all 0.2s ease; }
 .panel-slide-enter-from, .panel-slide-leave-to { transform: translateY(12px); opacity: 0; }

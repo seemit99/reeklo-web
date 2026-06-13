@@ -17,6 +17,10 @@ export const useFriendStore = defineStore('friends', () => {
   const unreadWhispers = ref(new Map())   // userId → count
   const activeWhisperUserId = ref(null)   // 현재 열려있는 귓속말 상대 (열려있으면 unread 안 올림)
 
+  // 받은 초대 [{id, fromUserId, fromNickname, kind, targetId, targetName}]
+  const invites = ref([])
+  let inviteSeq = 0
+
   const blockedIds = computed(() => new Set(blocks.value.map((b) => String(b.userId))))
   const friendIds = computed(() => new Set(friends.value.map((f) => String(f.userId))))
   const totalUnread = computed(() =>
@@ -89,6 +93,21 @@ export const useFriendStore = defineStore('friends', () => {
     socket?.emit('whisper:send', { targetUserId: String(targetUserId), message })
   }
 
+  // ── 초대 ──────────────────────────────────────────────
+  function sendInvite(socket, targetUserId, location) {
+    // location: { kind: 'plaza'|'room', id, name }
+    if (!location?.id) { toast('초대할 장소가 없어요 (광장/방에 들어가서 초대하세요)'); return }
+    socket?.emit('invite:send', {
+      targetUserId: String(targetUserId),
+      kind: location.kind,
+      targetId: String(location.id),
+      targetName: location.name ?? null,
+    })
+  }
+  function dismissInvite(id) {
+    invites.value = invites.value.filter((i) => i.id !== id)
+  }
+
   function openWhisper(userId) {
     activeWhisperUserId.value = String(userId)
     const unread = new Map(unreadWhispers.value)
@@ -136,6 +155,14 @@ export const useFriendStore = defineStore('friends', () => {
       pushWhisper(d.targetUserId, { fromMe: true, message: d.message, timestamp: d.timestamp })
     })
     socket.on('whisper:error', (d) => toast(`귓속말 실패: ${d.reason}`))
+
+    socket.on('invite:receive', (d) => {
+      invites.value = [...invites.value, { id: ++inviteSeq, ...d }]
+      const where = d.kind === 'room' ? '방' : '광장'
+      toast(`🔔 ${d.fromNickname}님이 ${where}에 초대했어요`)
+    })
+    socket.on('invite:sent', () => toast('초대를 보냈어요'))
+    socket.on('invite:error', (d) => toast(`초대 실패: ${d.reason}`))
   }
 
   function reset() {
@@ -146,12 +173,13 @@ export const useFriendStore = defineStore('friends', () => {
     whisperThreads.value = new Map()
     unreadWhispers.value = new Map()
     activeWhisperUserId.value = null
+    invites.value = []
   }
 
   return {
-    friends, incoming, outgoing, blocks, whisperThreads, unreadWhispers, activeWhisperUserId,
+    friends, incoming, outgoing, blocks, whisperThreads, unreadWhispers, activeWhisperUserId, invites,
     blockedIds, friendIds, totalUnread, toasts, toast,
     fetchAll, sendRequest, accept, reject, cancel, removeFriend, block, unblock,
-    sendWhisper, openWhisper, closeWhisper, bindSocket, reset,
+    sendWhisper, openWhisper, closeWhisper, sendInvite, dismissInvite, bindSocket, reset,
   }
 })
