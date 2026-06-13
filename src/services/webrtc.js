@@ -4,7 +4,10 @@
  * - 근접 감지 시 자동 연결/해제
  */
 
-const ICE_SERVERS = [{ urls: 'stun:stun.l.google.com:19302' }]
+import api from './api'
+
+// 기본값(STUN) — 서버에서 TURN 포함 ICE 목록을 받아오면 교체된다
+const DEFAULT_ICE = [{ urls: 'stun:stun.l.google.com:19302' }]
 
 class WebRTCService {
   constructor() {
@@ -24,6 +27,7 @@ class WebRTCService {
     this.speakingTimer = null
     this.onSpeakingChange = null  // (uid, speaking) => void
     this.mutedUsers = new Set()   // 로컬 음소거한 상대 uid
+    this.iceServers = DEFAULT_ICE // 서버에서 TURN 포함 목록을 받아 교체
   }
 
   /** 특정 유저 음소거(로컬) — 그 사람 음성만 안 들리게 */
@@ -110,6 +114,14 @@ class WebRTCService {
     this.socketStore = socketStore
     this.myUserId = String(myUserId)
 
+    // TURN 포함 ICE 서버 목록 받아오기 (실패 시 STUN만 — 음성 자체는 동작)
+    try {
+      const res = await api.get('/api/turn-credentials')
+      if (res.data?.data?.iceServers?.length) this.iceServers = res.data.data.iceServers
+    } catch (e) {
+      console.warn('[WebRTC] TURN 자격증명 실패, STUN만 사용:', e.message)
+    }
+
     try {
       this.localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false })
       // 설정 반영 (음소거 상태로 시작할 수 있음)
@@ -187,7 +199,7 @@ class WebRTCService {
   // ─── 내부 메서드 ───────────────────────────────────────────
 
   _createPeer(uid) {
-    const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS })
+    const pc = new RTCPeerConnection({ iceServers: this.iceServers })
 
     pc.onicecandidate = ({ candidate }) => {
       if (candidate) {
