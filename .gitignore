@@ -33,3 +33,6 @@ public/test-parts/
 release/
 out/
 dist-electron/
+
+# 빌드 환경값(배포 타깃이 자체 보유) — git 추적 제외
+.env.production

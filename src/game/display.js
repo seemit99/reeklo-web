@@ -8,4 +8,10 @@ export const TEXT_RESOLUTION = Math.min(DPR * 2, 5)
 // 광장 카메라 줌(사용자 체감 배율) 범위/기본값
 export const ZOOM_MIN = 0.7
 export const ZOOM_MAX = 4.0
-export const ZOOM_DEFAULT = 3.3
+
+// 모바일은 화면이 작아 같은 배율도 훨씬 가깝게 보임 → 기본 줌을 낮춤
+export const IS_MOBILE = (typeof window !== 'undefined') &&
+  (window.matchMedia?.('(max-width: 700px)').matches || 'ontouchstart' in window)
+export const ZOOM_DEFAULT = IS_MOBILE ? 1.8 : 3.3
+// 모바일에서 이 값보다 크게 저장돼 있으면(데스크톱 기본값이 넘어온 경우 등) 기본값으로 되돌림
+export const ZOOM_MOBILE_MAX_DEFAULT = 2.5

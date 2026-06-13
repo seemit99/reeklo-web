@@ -75,6 +75,16 @@ export default class GameScene extends Phaser.Scene {
     // 터치/마우스 홀드 이동 — 캔버스 우클릭 메뉴 방지
     this.input.mouse?.disableContextMenu()
 
+    // 홀드 이동은 "캔버스에서 시작한" 포인터만 인정 — HUD/이모트바/설정/속성창 등
+    // DOM UI를 클릭할 때 캐릭터가 그쪽으로 이동하던 문제 방지
+    this._holdMove = false
+    this.input.on('pointerdown', (p) => {
+      const t = p.event?.target
+      this._holdMove = !t || t === this.game.canvas
+    })
+    this.input.on('pointerup', () => { this._holdMove = false })
+    this.input.on('gameout', () => { this._holdMove = false })
+
     this.proximityDetector.onEnter = (userId) => this.onProximityEnter?.(userId)
     this.proximityDetector.onLeave = (userId) => this.onProximityLeave?.(userId)
   }
@@ -98,7 +108,7 @@ export default class GameScene extends Phaser.Scene {
     // 터치/마우스 홀드 이동: 누르고 있는 동안 포인터 방향으로 이동 (모바일 대응)
     let moveTarget = null
     const pointer = this.input.activePointer
-    if (!typing && pointer.isDown) {
+    if (!typing && pointer.isDown && this._holdMove) {
       pointer.updateWorldPoint(this.cameras.main)
       moveTarget = { x: pointer.worldX, y: pointer.worldY }
     }
