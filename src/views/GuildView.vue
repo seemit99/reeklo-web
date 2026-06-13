@@ -33,6 +33,21 @@
         </div>
       </div>
 
+      <h4 class="section-label">길드 채팅</h4>
+      <div class="guild-chat">
+        <div ref="chatEl" class="chat-log">
+          <div v-for="(m, i) in chat" :key="i" class="chat-msg" :class="{ mine: String(m.userId) === String(myUserId) }">
+            <span class="chat-nick">{{ m.nickname }}</span>
+            <span class="chat-text">{{ m.message }}</span>
+          </div>
+          <p v-if="!chat.length" class="empty">첫 메시지를 남겨보세요</p>
+        </div>
+        <div class="chat-input">
+          <input v-model="chatText" placeholder="길드원에게 메시지..." maxlength="500" @keyup.enter="sendChat" />
+          <button @click="sendChat">전송</button>
+        </div>
+      </div>
+
       <div class="guild-footer">
         <button class="leave" @click="leave">{{ myGuild.myRole === 'MASTER' && myGuild.currentMembers === 1 ? '길드 해체' : '길드 탈퇴' }}</button>
       </div>
@@ -79,12 +94,32 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
 import api from '@/services/api'
 import { useUserStore } from '@/stores/userStore'
+import { useSocketStore } from '@/stores/socketStore'
 
 const userStore = useUserStore()
+const socketStore = useSocketStore()
 const myUserId = computed(() => userStore.user?.id)
+
+// 길드 채팅 (휘발성)
+const chat = ref([])
+const chatText = ref('')
+const chatEl = ref(null)
+function onGuildChat(m) {
+  chat.value.push(m)
+  if (chat.value.length > 200) chat.value.shift()
+  nextTick(() => { if (chatEl.value) chatEl.value.scrollTop = chatEl.value.scrollHeight })
+}
+function sendChat() {
+  const message = chatText.value.trim()
+  if (!message) return
+  socketStore.client?.emit('guild:chat', { message })
+  chatText.value = ''
+}
+onMounted(() => socketStore.client?.on('guild:chat', onGuildChat))
+onUnmounted(() => socketStore.client?.off('guild:chat', onGuildChat))
 
 const GAMES = ['ALL', 'LOL', 'VALORANT', 'OVERWATCH', 'PUBG']
 function roleLabel(r) { return { MASTER: '마스터', OFFICER: '임원', MEMBER: '멤버' }[r] || r }
@@ -191,6 +226,16 @@ onMounted(load)
 .mini { background: #0f3460; border: 1px solid #444; border-radius: 6px; color: #ccc; padding: 4px 8px; cursor: pointer; font-size: 0.72rem; }
 .mini:hover { border-color: #7c3aed; }
 .mini.danger { color: #f87171; }
+.guild-chat { background: #16213e; border: 1px solid #2a2a4a; border-radius: 10px; display: flex; flex-direction: column; height: 260px; }
+.chat-log { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 6px; }
+.chat-msg { display: flex; gap: 6px; font-size: 0.85rem; align-items: baseline; }
+.chat-msg.mine .chat-nick { color: #a78bfa; }
+.chat-nick { color: #ffcc88; font-weight: 600; flex-shrink: 0; }
+.chat-text { color: #ddd; word-break: break-word; }
+.chat-input { display: flex; gap: 6px; padding: 10px; border-top: 1px solid #2a2a4a; }
+.chat-input input { flex: 1; background: #0f3460; border: 1px solid #444; border-radius: 8px; color: #fff; padding: 8px 12px; outline: none; }
+.chat-input button { background: #7c3aed; border: none; border-radius: 8px; color: #fff; padding: 0 16px; cursor: pointer; }
+
 .guild-footer { margin-top: 16px; text-align: center; }
 .leave { background: #3a1a1a; border: 1px solid #ef4444; border-radius: 8px; color: #f87171; padding: 9px 20px; cursor: pointer; }
 
