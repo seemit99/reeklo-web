@@ -118,8 +118,19 @@ jobs:
           chmod 600 ~/.ssh/id_rsa
           ssh-keyscan -H ${{ env.GCP_VM_IP }} >> ~/.ssh/known_hosts 2>/dev/null
 
-          # dist 전송
-          rsync -avz --delete dist/ jwpark429@${{ env.GCP_VM_IP }}:${{ env.DEPLOY_PATH }}/dist/
+          # VM에 rsync가 없어 tar 스트림으로 전송한 뒤 새 dist를 교체한다.
+          tar -C dist -czf - . | ssh jwpark429@${{ env.GCP_VM_IP }} "
+            set -eu
+            next='${{ env.DEPLOY_PATH }}/dist-next'
+            live='${{ env.DEPLOY_PATH }}/dist'
+            previous='${{ env.DEPLOY_PATH }}/dist-previous'
+            rm -rf \"\$next\" \"\$previous\"
+            mkdir -p \"\$next\"
+            tar -xzf - -C \"\$next\"
+            if [ -d \"\$live\" ]; then mv \"\$live\" \"\$previous\"; fi
+            mv \"\$next\" \"\$live\"
+            rm -rf \"\$previous\"
+          "
 
           # Nginx 리로드
           ssh jwpark429@${{ env.GCP_VM_IP }} << 'DEPLOY'
