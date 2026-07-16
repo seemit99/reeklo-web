@@ -1,12 +1,14 @@
 const MIN_SCALE = 0.72
 const MAX_SCALE = 1.28
+const PERSPECTIVE_STRENGTH = 0.56
 
 /**
- * 화면 위쪽은 멀리, 아래쪽은 가까이 보이게 만드는 2D 원근 배율.
- * 실제 월드 좌표는 바꾸지 않고 캐릭터의 표시 크기만 변경한다.
+ * 내 캐릭터를 원근 기준점(항상 1배)으로 삼는다.
+ * 기준점보다 화면 위에 있는 대상은 작게, 아래에 있는 대상은 크게 보인다.
  */
-export function getPerspectiveScale(y, worldHeight) {
-  if (!(worldHeight > 0)) return 1
-  const t = Math.max(0, Math.min(1, y / worldHeight))
-  return MIN_SCALE + (MAX_SCALE - MIN_SCALE) * t
+export function getPerspectiveScale(y, focusY, visibleWorldHeight) {
+  if (!(visibleWorldHeight > 0)) return 1
+  const relativeY = (y - focusY) / visibleWorldHeight
+  const scale = 1 + relativeY * PERSPECTIVE_STRENGTH
+  return Math.max(MIN_SCALE, Math.min(MAX_SCALE, scale))
 }

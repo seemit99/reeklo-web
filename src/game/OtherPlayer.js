@@ -71,12 +71,16 @@ export default class OtherPlayer {
     // 기본 원화가 왼쪽을 보고 있으므로 오른쪽 이동 시 반전
     this.rig.setFlipX(this.direction === 'right')
     this.rig.update(delta, moving)
+    // 상대가 멈춰 있어도 내가 이동하면 화면상 원근 배율은 계속 달라져야 한다.
+    this._syncAttachments()
   }
 
   _syncAttachments() {
     const x = this.sprite.x
     const y = this.sprite.y
-    const perspective = getPerspectiveScale(y, this.scene.physics.world.bounds.height)
+    const focusY = this.scene.player?.sprite.y ?? y
+    const visibleWorldHeight = this.scene.cameras.main.worldView.height
+    const perspective = getPerspectiveScale(y, focusY, visibleWorldHeight)
     this.rig.setPerspectiveScale(perspective)
     this.nameTag.setPosition(x, y - 38 * perspective)
     this.guildTag.setPosition(x, y + 42 * perspective)
