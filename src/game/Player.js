@@ -22,13 +22,21 @@ export default class Player {
     // 닉네임 (파츠/리그보다 위)
     this.nickname = nickname
     this.guildName = guildName || ''
-    this.nameTag = scene.add.text(x, y - 38, this._label(), {
+    this.nameTag = scene.add.text(x, y - 38, this.nickname, {
       fontSize: '12px',
       color: '#ffffff',
       backgroundColor: '#00000088',
       padding: { x: 4, y: 2 },
       resolution: TEXT_RESOLUTION   // 카메라 줌으로 확대돼도 선명하게
     }).setOrigin(0.5).setDepth(20)
+
+    this.guildTag = scene.add.text(x, y + 42, this.guildName ? `[${this.guildName}]` : '', {
+      fontSize: '11px',
+      color: '#c4b5fd',
+      backgroundColor: '#00000088',
+      padding: { x: 4, y: 2 },
+      resolution: TEXT_RESOLUTION
+    }).setOrigin(0.5).setDepth(20).setVisible(!!this.guildName)
 
     // 채팅 말풍선 (숨김 상태, 항상 최상단)
     this.bubbleText = scene.add.text(x, y - 62, '', {
@@ -47,12 +55,11 @@ export default class Player {
     scene.events.on(Phaser.Scenes.Events.POST_UPDATE, this.syncVisuals, this)
   }
 
-  _label() { return this.guildName ? `${this.nickname}\n[${this.guildName}]` : this.nickname }
-
   setIdentity(nickname, guildName = '') {
     this.nickname = nickname || this.nickname
     this.guildName = guildName || ''
-    this.nameTag.setText(this._label())
+    this.nameTag.setText(this.nickname)
+    this.guildTag.setText(this.guildName ? `[${this.guildName}]` : '').setVisible(!!this.guildName)
   }
 
   // 물리 확정 위치로 그림 요소들 이동
@@ -61,6 +68,7 @@ export default class Player {
     const y = this.sprite.y
     this.rig.setPosition(x, y)
     this.nameTag.setPosition(x, y - 38)
+    this.guildTag.setPosition(x, y + 42)
     this.bubbleText.setPosition(x, y - 62)
   }
 
@@ -145,6 +153,7 @@ export default class Player {
     this.rig.destroy()
     this.sprite.destroy()
     this.nameTag.destroy()
+    this.guildTag.destroy()
     this.bubbleText.destroy()
   }
 }

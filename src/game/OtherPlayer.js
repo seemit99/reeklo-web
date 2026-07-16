@@ -16,13 +16,21 @@ export default class OtherPlayer {
     // 닉네임 (다른 유저는 주황 톤)
     this.nickname = nickname
     this.guildName = guildName || ''
-    this.nameTag = scene.add.text(x, y - 38, this._label(), {
+    this.nameTag = scene.add.text(x, y - 38, this.nickname, {
       fontSize: '12px',
       color: '#ffcc88',
       backgroundColor: '#00000088',
       padding: { x: 4, y: 2 },
       resolution: TEXT_RESOLUTION   // 카메라 줌으로 확대돼도 선명하게
     }).setOrigin(0.5).setDepth(20)
+
+    this.guildTag = scene.add.text(x, y + 42, this.guildName ? `[${this.guildName}]` : '', {
+      fontSize: '11px',
+      color: '#facc15',
+      backgroundColor: '#00000088',
+      padding: { x: 4, y: 2 },
+      resolution: TEXT_RESOLUTION
+    }).setOrigin(0.5).setDepth(20).setVisible(!!this.guildName)
 
     // 채팅 말풍선 (항상 최상단)
     this.bubbleText = scene.add.text(x, y - 62, '', {
@@ -67,15 +75,15 @@ export default class OtherPlayer {
     const x = this.sprite.x
     const y = this.sprite.y
     this.nameTag.setPosition(x, y - 38)
+    this.guildTag.setPosition(x, y + 42)
     this.bubbleText.setPosition(x, y - 62)
   }
-
-  _label() { return this.guildName ? `${this.nickname}\n[${this.guildName}]` : this.nickname }
 
   setIdentity(nickname, guildName = '') {
     this.nickname = nickname || this.nickname
     this.guildName = guildName || ''
-    this.nameTag.setText(this._label())
+    this.nameTag.setText(this.nickname)
+    this.guildTag.setText(this.guildName ? `[${this.guildName}]` : '').setVisible(!!this.guildName)
   }
 
   showChat(message) {
@@ -93,6 +101,7 @@ export default class OtherPlayer {
   destroy() {
     this.rig.destroy()
     this.nameTag.destroy()
+    this.guildTag.destroy()
     this.bubbleText.destroy()
   }
 }

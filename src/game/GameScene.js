@@ -211,6 +211,7 @@ export default class GameScene extends Phaser.Scene {
       this.otherPlayers.set(userId, other)
       other.rig.updateLOD(this.userZoom * DPR)
       other.nameTag.setVisible(this.showNicknames)
+      other.guildTag.setVisible(this.showNicknames && !!other.guildName)
       // 우클릭 → 컨텍스트 메뉴 (화면 좌표 전달)
       other.rig.makeInteractive((pointer) => {
         this._moveSuppressed = true   // 우클릭으로 속성창 열 땐 그쪽으로 걷지 않게
@@ -389,7 +390,11 @@ export default class GameScene extends Phaser.Scene {
   setNicknamesVisible(visible) {
     this.showNicknames = visible
     this.player?.nameTag.setVisible(visible)
-    for (const other of this.otherPlayers.values()) other.nameTag.setVisible(visible)
+    if (this.player?.guildTag) this.player.guildTag.setVisible(visible && !!this.player.guildName)
+    for (const other of this.otherPlayers.values()) {
+      other.nameTag.setVisible(visible)
+      other.guildTag?.setVisible(visible && !!other.guildName)
+    }
   }
 
   // 채팅 말풍선 표시 (Vue → Scene)
