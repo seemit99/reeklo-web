@@ -18,7 +18,14 @@
           <option value="friends">친구</option>
           <option value="guild">길드</option>
         </select>
-        <input v-model="text" maxlength="500" placeholder="메시지 또는 /msg 닉네임 내용" @keydown.stop />
+        <input
+          ref="inputRef"
+          v-model="text"
+          maxlength="500"
+          placeholder="메시지 또는 /msg 닉네임 내용"
+          @keydown.stop
+          @keydown.esc.prevent="leaveChat"
+        />
         <button>전송</button>
       </form>
     </template>
@@ -36,6 +43,7 @@ const channel = ref('global')
 const text = ref('')
 const collapsed = ref(window.matchMedia?.('(max-width: 600px)').matches ?? false)
 const log = ref(null)
+const inputRef = ref(null)
 const messages = computed(() => chatStore.messages)
 const labels = { global: '모두', friends: '친구', guild: '길드', whisper: '귓속말', system: '시스템' }
 
@@ -45,7 +53,14 @@ watch(() => chatStore.messages.length, () => nextTick(() => {
 
 function submit() {
   if (!text.value.trim()) return
-  if (chatStore.send(socketStore.client, channel.value, text.value)) text.value = ''
+  if (chatStore.send(socketStore.client, channel.value, text.value)) {
+    text.value = ''
+    inputRef.value?.blur()
+  }
+}
+
+function leaveChat() {
+  inputRef.value?.blur()
 }
 </script>
 
