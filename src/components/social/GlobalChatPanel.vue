@@ -86,17 +86,17 @@ onUnmounted(() => window.removeEventListener('keydown', enterChat))
 </script>
 
 <style scoped>
-.global-chat { position: fixed; left: 18px; bottom: 18px; width: min(390px, calc(100vw - 36px)); z-index: 220; color: #eee; background: rgba(15,15,40,.94); border: 1px solid #7c3aed88; border-radius: 10px; overflow: hidden; box-shadow: 0 8px 30px #0008; }
-header { display:flex; justify-content:space-between; padding:9px 12px; background:#24164a; cursor:pointer; }
+.global-chat { position: fixed; left: 18px; bottom: 18px; width: min(390px, calc(100vw - 36px)); z-index: 220; color: #eee; background: rgba(15,23,32,.68); border: 1px solid rgba(255,255,255,.2); border-radius: 16px; overflow: hidden; box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 18px 44px rgba(3,10,18,.3); backdrop-filter:blur(18px) saturate(135%); -webkit-backdrop-filter:blur(18px) saturate(135%); }
+header { display:flex; justify-content:space-between; padding:9px 12px; background:rgba(255,255,255,.07); cursor:pointer; }
 .chat-log { height: 190px; overflow-y:auto; padding:9px; font-size:13px; }
 .message { margin:3px 0; overflow-wrap:anywhere; }
 .message b { margin-right:6px; color:#f0a35e; }
-.message.mine b { color:#a78bfa; }
+.message.mine b { color:#7dd3fc; }
 .channel { margin-right:5px; color:#8b9dcc; font-size:11px; }
 .whisper .channel { color:#f472b6; }.guild .channel { color:#facc15; }.friends .channel { color:#34d399; }.system { color:#fca5a5; }
-form { display:flex; border-top:1px solid #7c3aed55; }
-select,input,button { border:0; color:#fff; background:#11152c; padding:9px; outline:none; }
-select { width:72px; } input { min-width:0; flex:1; } button { background:#7c3aed; cursor:pointer; }
+form { display:flex; border-top:1px solid rgba(255,255,255,.14); }
+select,input,button { border:0; color:#fff; background:rgba(17,26,36,.7); padding:9px; outline:none; }
+select { width:72px; } input { min-width:0; flex:1; } button { background:rgba(14,165,233,.88); cursor:pointer; }
 .collapsed { width:150px; }
 @media (max-width:600px) {
   .global-chat { left:8px; right:8px; bottom:calc(72px + env(safe-area-inset-bottom)); width:auto; max-height:min(52vh, 420px); z-index:240; }

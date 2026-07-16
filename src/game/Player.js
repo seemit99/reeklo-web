@@ -12,7 +12,7 @@ export default class Player {
     this.isMoving = false
 
     // physics body (보이지 않는 원 — 충돌/이동용)
-    this.sprite = scene.add.circle(x, y, 18, 0x7c3aed).setVisible(false)
+    this.sprite = scene.add.circle(x, y, 18, 0x38bdf8).setVisible(false)
     scene.physics.add.existing(this.sprite)
     this.sprite.body.setCollideWorldBounds(true)
 
@@ -36,7 +36,7 @@ export default class Player {
 
     this.guildTag = scene.add.text(x, y + 42, this.guildName ? `[${this.guildName}]` : '', {
       fontSize: '11px',
-      color: '#c4b5fd',
+      color: '#bae6fd',
       backgroundColor: '#00000088',
       padding: { x: 4, y: 2 },
       resolution: TEXT_RESOLUTION
@@ -46,7 +46,7 @@ export default class Player {
     this.bubbleText = scene.add.text(x, y - 62, '', {
       fontSize: '13px',
       color: '#ffffff',
-      backgroundColor: '#7c3aedcc',
+      backgroundColor: '#0369a1dd',
       padding: { x: 8, y: 4 },
       wordWrap: { width: 160 },
       resolution: TEXT_RESOLUTION

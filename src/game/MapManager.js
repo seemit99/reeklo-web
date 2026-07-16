@@ -24,7 +24,7 @@ export default class MapManager {
 
     // 카메라 끝에서 맵 밖이 비쳐 보이지 않도록 경계를 표시한다.
     const boundary = this.scene.add.graphics().setDepth(-99)
-    boundary.lineStyle(3, 0x7c3aed, 0.8)
+    boundary.lineStyle(3, 0x38bdf8, 0.65)
     boundary.strokeRect(0, 0, worldWidth, worldHeight)
 
     this.scene.physics.world.setBounds(0, 0, worldWidth, worldHeight)

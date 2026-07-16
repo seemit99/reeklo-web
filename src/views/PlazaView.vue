@@ -1146,4 +1146,46 @@ async function goLobby() {
   .emote-bar.mobile-open { display: grid; }
   .emote-bar button { min-height: 48px; font-size: 24px; background: #0f3460; }
 }
+
+/* Bright map 위에서 사용하는 neutral glass UI */
+.plaza {
+  --glass-bg: rgba(15, 23, 32, .62);
+  --glass-bg-strong: rgba(15, 23, 32, .78);
+  --glass-item: rgba(255,255,255,.08);
+  --glass-border: rgba(255,255,255,.2);
+  --glass-accent: #38bdf8;
+  --glass-accent-soft: #7dd3fc;
+  background: #dce8eb;
+}
+.hud, .ctx-menu, .emote-bar, .profile-card, .decor-toolbar,
+.settings-panel, .room-panel, .room-toggle-btn, .modal {
+  background: var(--glass-bg);
+  border-color: var(--glass-border);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 18px 48px rgba(3,10,18,.28);
+  backdrop-filter: blur(18px) saturate(135%);
+  -webkit-backdrop-filter: blur(18px) saturate(135%);
+}
+.hud { border-bottom: 1px solid var(--glass-border); }
+.ctx-title, .room-panel-header { border-color: rgba(255,255,255,.14); }
+.ctx-title, .user-count, .profile-game, .zoom-value, .room-toggle-btn { color: var(--glass-accent-soft); }
+.hud button, .decor-btn, .profile-actions button, .decor-controls button.save,
+.create-btn, .modal-actions button.primary, .emote-toggle.active {
+  background: rgba(14,165,233,.88);
+  border-color: var(--glass-accent);
+}
+.hud button:hover, .profile-actions button:hover { background: #0284c7; }
+.ctx-menu button:hover, .emote-bar button:hover, .profile-bio,
+.report-modal select, .report-modal textarea, .decor-palette button,
+.decor-controls button, .zoom-step, .zoom-reset, .room-card,
+.modal input, .modal select, .emote-bar button, .emote-toggle {
+  background: var(--glass-item);
+  border-color: rgba(255,255,255,.14);
+}
+.decor-palette button:hover, .zoom-step:hover, .zoom-reset:hover, .room-card:hover {
+  border-color: var(--glass-accent-soft);
+}
+.zoom-row input[type='range'] { accent-color: var(--glass-accent); }
+.profile-avatar { background: linear-gradient(135deg, #0ea5e9, #67e8f9); }
+.modal-overlay { background: rgba(3,10,18,.42); backdrop-filter: blur(5px); }
+.emote-toggle { border-color: var(--glass-border); }
 </style>

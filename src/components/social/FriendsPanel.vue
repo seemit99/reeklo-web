@@ -472,4 +472,33 @@ defineExpose({
   .toasts { left:12px; right:12px; bottom:calc(74px + env(safe-area-inset-bottom)); align-items:stretch; }
   .toast { max-width:none; }
 }
+
+/* Neutral glass theme */
+.friends-fab {
+  background: rgba(14, 165, 233, .88);
+  border: 1px solid rgba(255,255,255,.34);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.2), 0 12px 30px rgba(3,10,18,.28);
+  backdrop-filter: blur(14px);
+}
+.friends-fab:hover { background: #0284c7; }
+.friends-panel, .toast, .invite-card {
+  background: rgba(15, 23, 32, .68);
+  border-color: rgba(255,255,255,.2);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 18px 48px rgba(3,10,18,.3);
+  backdrop-filter: blur(20px) saturate(135%);
+  -webkit-backdrop-filter: blur(20px) saturate(135%);
+}
+.panel-header, .tabs, .whisper-input { border-color: rgba(255,255,255,.14); }
+.tabs button.active, .add-message { color: #7dd3fc; }
+.tabs button.active { border-bottom-color: #38bdf8; }
+.add-row input, .row, .whisper-msg, .whisper-input input, .invite-actions button {
+  background: rgba(255,255,255,.08);
+  border-color: rgba(255,255,255,.14);
+}
+.add-row button, .whisper-input button, .invite-actions button.ok, .whisper-msg.mine {
+  background: rgba(14,165,233,.88);
+  border-color: #38bdf8;
+}
+.mini { background: rgba(255,255,255,.07); border-color: rgba(255,255,255,.16); }
+.mini:hover { border-color: #7dd3fc; }
 </style>
