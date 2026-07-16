@@ -1,6 +1,6 @@
 {
   "name": "reeklo",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Reeklo - 게이머 2D 소통 플랫폼",
   "main": "electron/main.js",
   "scripts": {

@@ -1,6 +1,6 @@
 <template>
   <!-- 플로팅 버튼 (어느 화면에서나 상시 표시) -->
-  <button class="friends-fab" @click="open = !open" title="친구">
+  <button class="friends-fab" :class="{ 'is-open': open }" @click="open = !open" title="친구">
     👥
     <span v-if="friendStore.totalUnread > 0" class="badge">{{ friendStore.totalUnread }}</span>
   </button>
@@ -466,8 +466,10 @@ defineExpose({
 .panel-slide-enter-from, .panel-slide-leave-to { transform: translateY(12px); opacity: 0; }
 
 @media (max-width: 600px) {
-  .friends-panel { width: calc(100vw - 32px); right: 16px; height: 60vh; }
-  .friends-fab { bottom: 16px; right: 16px; }
-  .toasts { right: 16px; bottom: 80px; }
+  .friends-panel { inset:max(56px, env(safe-area-inset-top)) 8px calc(72px + env(safe-area-inset-bottom)) 8px; width:auto; height:auto; border-radius:16px; z-index:280; }
+  .friends-fab { bottom:calc(10px + env(safe-area-inset-bottom)); right:12px; width:50px; height:50px; z-index:290; }
+  .friends-fab.is-open { background:#ef4444; }
+  .toasts { left:12px; right:12px; bottom:calc(74px + env(safe-area-inset-bottom)); align-items:stretch; }
+  .toast { max-width:none; }
 }
 </style>

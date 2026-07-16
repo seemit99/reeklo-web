@@ -34,7 +34,7 @@ const chatStore = useChatStore()
 const socketStore = useSocketStore()
 const channel = ref('global')
 const text = ref('')
-const collapsed = ref(false)
+const collapsed = ref(window.matchMedia?.('(max-width: 600px)').matches ?? false)
 const log = ref(null)
 const messages = computed(() => chatStore.messages)
 const labels = { global: '모두', friends: '친구', guild: '길드', whisper: '귓속말', system: '시스템' }
@@ -62,5 +62,11 @@ form { display:flex; border-top:1px solid #7c3aed55; }
 select,input,button { border:0; color:#fff; background:#11152c; padding:9px; outline:none; }
 select { width:72px; } input { min-width:0; flex:1; } button { background:#7c3aed; cursor:pointer; }
 .collapsed { width:150px; }
-@media (max-width:600px) { .global-chat { left:8px; bottom:calc(8px + env(safe-area-inset-bottom)); width:calc(100vw - 16px); }.chat-log{height:140px} input,select,button{font-size:16px} }
+@media (max-width:600px) {
+  .global-chat { left:8px; right:8px; bottom:calc(72px + env(safe-area-inset-bottom)); width:auto; max-height:min(52vh, 420px); z-index:240; }
+  .global-chat.collapsed { left:12px; right:auto; bottom:calc(12px + env(safe-area-inset-bottom)); width:104px; height:48px; border-radius:24px; }
+  .collapsed header { height:48px; align-items:center; padding:0 16px; }
+  .chat-log { height:min(34vh, 260px); }
+  input,select,button { font-size:16px; }
+}
 </style>

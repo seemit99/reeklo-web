@@ -81,12 +81,13 @@
     </div>
 
     <!-- 이모트 바 -->
-    <div class="emote-bar">
+    <button class="emote-toggle" :class="{ active: emotesOpen }" @click="emotesOpen = !emotesOpen">🙂</button>
+    <div class="emote-bar" :class="{ 'mobile-open': emotesOpen }">
       <button
         v-for="e in EMOTES"
         :key="e.key"
         :title="e.label"
-        @click="sendEmote(e.key)"
+        @click="sendEmote(e.key); emotesOpen = false"
       >{{ e.emoji }}</button>
     </div>
 
@@ -230,6 +231,7 @@ const characterStore  = useCharacterStore()
 const plazaId  = route.params.id
 const phaserRef = ref(null)
 const myGuildName = ref('')
+const emotesOpen = ref(false)
 
 const onlineUsers = ref(new Map())  // userId → nickname
 const userParts   = ref(new Map())  // userId → parts[]
@@ -802,6 +804,7 @@ async function goLobby() {
   transition: transform 0.1s, background 0.1s;
 }
 .emote-bar button:hover { background: #0f3460; transform: scale(1.2); }
+.emote-toggle { display: none; }
 
 /* 프로필 카드 */
 .profile-card {
@@ -1099,5 +1102,38 @@ async function goLobby() {
   .settings-panel { top: 104px; right: 10px; width: min(230px, 85vw); }
   .modal { width: calc(100vw - 32px); }
   .modal input, .modal select { font-size: 16px; } /* iOS 포커스 시 자동 확대 방지 */
+}
+
+@media (max-width: 600px) {
+  .emote-toggle {
+    display: block;
+    position: absolute;
+    left: 50%;
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    width: 50px;
+    height: 50px;
+    border: 1px solid #7c3aed88;
+    border-radius: 50%;
+    background: #24164a;
+    color: #fff;
+    font-size: 23px;
+    z-index: 230;
+  }
+  .emote-toggle.active { background: #7c3aed; }
+  .emote-bar {
+    display: none;
+    position: absolute;
+    left: 50%;
+    bottom: calc(72px + env(safe-area-inset-bottom));
+    width: min(280px, calc(100vw - 24px));
+    transform: translateX(-50%);
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    padding: 10px;
+    z-index: 235;
+  }
+  .emote-bar.mobile-open { display: grid; }
+  .emote-bar button { min-height: 48px; font-size: 24px; background: #0f3460; }
 }
 </style>
