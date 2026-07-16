@@ -1,8 +1,8 @@
 export default class MapManager {
-  static BACKGROUND_KEY = 'plaza-background-v1'
+  static BACKGROUND_KEY = 'plaza-background-perspective-v2'
 
   static preload(scene) {
-    scene.load.image(MapManager.BACKGROUND_KEY, '/maps/plaza-background-v1.jpg')
+    scene.load.image(MapManager.BACKGROUND_KEY, '/maps/plaza-background-perspective-v2.jpg')
   }
 
   constructor(scene) {
