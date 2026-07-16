@@ -4,7 +4,7 @@ import { TEXT_RESOLUTION } from './display'
 import { showEmoteAbove } from './emote'
 
 export default class Player {
-  constructor(scene, x, y, nickname = '나') {
+  constructor(scene, x, y, nickname = '나', guildName = '') {
     this.scene = scene
     this.speed = 180
     this.direction = 'left'   // 기본 원화가 왼쪽을 봄 — 'left'/'right'만 사용 (좌우 반전용)
@@ -20,7 +20,9 @@ export default class Player {
     this.rig = new CharacterRig(scene, x, y).setDepth(5)
 
     // 닉네임 (파츠/리그보다 위)
-    this.nameTag = scene.add.text(x, y - 38, nickname, {
+    this.nickname = nickname
+    this.guildName = guildName || ''
+    this.nameTag = scene.add.text(x, y - 38, this._label(), {
       fontSize: '12px',
       color: '#ffffff',
       backgroundColor: '#00000088',
@@ -43,6 +45,14 @@ export default class Player {
     // 리그/닉네임 위치 동기화는 물리 스텝이 끝난 뒤(postupdate)에 해야 함 —
     // update()에서 하면 한 프레임 전 위치에 그려져 카메라와 어긋나 떨려 보인다 (줌이 클수록 증폭)
     scene.events.on(Phaser.Scenes.Events.POST_UPDATE, this.syncVisuals, this)
+  }
+
+  _label() { return this.guildName ? `${this.nickname}\n[${this.guildName}]` : this.nickname }
+
+  setIdentity(nickname, guildName = '') {
+    this.nickname = nickname || this.nickname
+    this.guildName = guildName || ''
+    this.nameTag.setText(this._label())
   }
 
   // 물리 확정 위치로 그림 요소들 이동

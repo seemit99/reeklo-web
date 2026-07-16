@@ -1,0 +1,66 @@
+<template>
+  <div class="global-chat" :class="{ collapsed }">
+    <header @click="collapsed = !collapsed">
+      <strong>채팅</strong>
+      <span>{{ collapsed ? '▲' : '▼' }}</span>
+    </header>
+    <template v-if="!collapsed">
+      <div ref="log" class="chat-log">
+        <div v-for="m in messages" :key="m.id" class="message" :class="[m.channel, { mine: m.mine }]">
+          <span class="channel">[{{ labels[m.channel] ?? m.channel }}]</span>
+          <b>{{ m.nickname }}</b>
+          <span>{{ m.message }}</span>
+        </div>
+      </div>
+      <form @submit.prevent="submit">
+        <select v-model="channel">
+          <option value="global">모두</option>
+          <option value="friends">친구</option>
+          <option value="guild">길드</option>
+        </select>
+        <input v-model="text" maxlength="500" placeholder="메시지 또는 /msg 닉네임 내용" @keydown.stop />
+        <button>전송</button>
+      </form>
+    </template>
+  </div>
+</template>
+
+<script setup>
+import { computed, nextTick, ref, watch } from 'vue'
+import { useChatStore } from '@/stores/chatStore'
+import { useSocketStore } from '@/stores/socketStore'
+
+const chatStore = useChatStore()
+const socketStore = useSocketStore()
+const channel = ref('global')
+const text = ref('')
+const collapsed = ref(false)
+const log = ref(null)
+const messages = computed(() => chatStore.messages)
+const labels = { global: '모두', friends: '친구', guild: '길드', whisper: '귓속말', system: '시스템' }
+
+watch(() => chatStore.messages.length, () => nextTick(() => {
+  if (log.value) log.value.scrollTop = log.value.scrollHeight
+}))
+
+function submit() {
+  if (!text.value.trim()) return
+  if (chatStore.send(socketStore.client, channel.value, text.value)) text.value = ''
+}
+</script>
+
+<style scoped>
+.global-chat { position: fixed; left: 18px; bottom: 18px; width: min(390px, calc(100vw - 36px)); z-index: 220; color: #eee; background: rgba(15,15,40,.94); border: 1px solid #7c3aed88; border-radius: 10px; overflow: hidden; box-shadow: 0 8px 30px #0008; }
+header { display:flex; justify-content:space-between; padding:9px 12px; background:#24164a; cursor:pointer; }
+.chat-log { height: 190px; overflow-y:auto; padding:9px; font-size:13px; }
+.message { margin:3px 0; overflow-wrap:anywhere; }
+.message b { margin-right:6px; color:#f0a35e; }
+.message.mine b { color:#a78bfa; }
+.channel { margin-right:5px; color:#8b9dcc; font-size:11px; }
+.whisper .channel { color:#f472b6; }.guild .channel { color:#facc15; }.friends .channel { color:#34d399; }.system { color:#fca5a5; }
+form { display:flex; border-top:1px solid #7c3aed55; }
+select,input,button { border:0; color:#fff; background:#11152c; padding:9px; outline:none; }
+select { width:72px; } input { min-width:0; flex:1; } button { background:#7c3aed; cursor:pointer; }
+.collapsed { width:150px; }
+@media (max-width:600px) { .global-chat { left:8px; bottom:calc(8px + env(safe-area-inset-bottom)); width:calc(100vw - 16px); }.chat-log{height:140px} input,select,button{font-size:16px} }
+</style>

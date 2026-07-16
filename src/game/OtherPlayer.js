@@ -3,7 +3,7 @@ import { TEXT_RESOLUTION } from './display'
 import { showEmoteAbove } from './emote'
 
 export default class OtherPlayer {
-  constructor(scene, x, y, userId, nickname = '???') {
+  constructor(scene, x, y, userId, nickname = '???', guildName = '') {
     this.scene = scene
     this.userId = userId
     this.direction = 'down'
@@ -14,7 +14,9 @@ export default class OtherPlayer {
     this.sprite = this.rig.container
 
     // 닉네임 (다른 유저는 주황 톤)
-    this.nameTag = scene.add.text(x, y - 38, nickname, {
+    this.nickname = nickname
+    this.guildName = guildName || ''
+    this.nameTag = scene.add.text(x, y - 38, this._label(), {
       fontSize: '12px',
       color: '#ffcc88',
       backgroundColor: '#00000088',
@@ -68,8 +70,12 @@ export default class OtherPlayer {
     this.bubbleText.setPosition(x, y - 62)
   }
 
-  setNickname(nickname) {
-    this.nameTag.setText(nickname)
+  _label() { return this.guildName ? `${this.nickname}\n[${this.guildName}]` : this.nickname }
+
+  setIdentity(nickname, guildName = '') {
+    this.nickname = nickname || this.nickname
+    this.guildName = guildName || ''
+    this.nameTag.setText(this._label())
   }
 
   showChat(message) {

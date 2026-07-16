@@ -5,6 +5,7 @@
       ref="phaserRef"
       :plaza-id="plazaId"
       :nickname="userStore.user?.nickname"
+      :guild-name="myGuildName"
       @position-update="onPositionUpdate"
       @proximity-enter="onProximityEnter"
       @proximity-leave="onProximityLeave"
@@ -113,7 +114,7 @@
           <button @click="phaserRef.scaleSelectedDecoration(0.15)">크게 ＋</button>
           <button @click="phaserRef.scaleSelectedDecoration(-0.15)">작게 －</button>
           <button @click="phaserRef.flipSelectedDecoration()">⇄ 반전</button>
-          <button class="danger" @click="phaserRef.removeSelectedDecoration()">🗑 삭제</button>
+          <button class="danger" @click="removeDecor">🗑 삭제</button>
         </template>
         <span v-else class="hint">가구를 골라 배치하고, 드래그로 옮기세요</span>
         <span class="spacer" />
@@ -144,9 +145,6 @@
       <p class="zoom-hint">광장에서 마우스 휠로도 조절돼요</p>
       <button class="zoom-reset" @click="goSettings">⚙️ 전체 설정 열기</button>
     </div>
-
-    <!-- 채팅 패널 -->
-    <ChatPanel ref="chatRef" @send="onChatSend" />
 
     <!-- 방 목록 패널 -->
     <transition name="slide">
@@ -208,7 +206,6 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import PhaserCanvas from '@/components/plaza/PhaserCanvas.vue'
-import ChatPanel    from '@/components/plaza/ChatPanel.vue'
 import { useUserStore }       from '@/stores/userStore'
 import { useRoomStore }       from '@/stores/roomStore'
 import { useSocketStore }     from '@/stores/socketStore'
@@ -232,7 +229,7 @@ const characterStore  = useCharacterStore()
 
 const plazaId  = route.params.id
 const phaserRef = ref(null)
-const chatRef   = ref(null)
+const myGuildName = ref('')
 
 const onlineUsers = ref(new Map())  // userId → nickname
 const userParts   = ref(new Map())  // userId → parts[]
@@ -395,6 +392,10 @@ function addDecor(key) {
 function onDecorSelect(id) {
   decorSelected.value = !!id
 }
+function removeDecor() {
+  phaserRef.value?.removeSelectedDecoration()
+  decorSelected.value = false
+}
 async function saveDecor() {
   try {
     const decorations = phaserRef.value?.getDecorations() ?? []
@@ -469,6 +470,7 @@ onMounted(async () => {
     await userStore.fetchMe().catch(() => {})
   }
   await roomStore.fetchPlaza(plazaId)
+  myGuildName.value = (await api.get('/api/guilds/me').catch(() => null))?.data?.data?.name ?? ''
   // 캐릭터 preset + 파츠 사전 로드
   await Promise.all([
     characterStore.fetchParts(),
@@ -531,7 +533,7 @@ function subscribeAll() {
         phaserRef.value?.updateOtherPlayer(
           m.userId, m.position?.x ?? null, m.position?.y ?? null,
           m.position?.direction || 'down', m.nickname, m.parts, m.layerOrder,
-          userRigs.value.get(m.userId)
+          userRigs.value.get(m.userId), m.guildName
         )
       })
     }
@@ -563,7 +565,6 @@ function subscribeAll() {
       // 차단한 유저의 채팅 무시
       if (friendStore.blockedIds.has(String(userId))) return
       const nickname = onlineUsers.value.get(userId) || userId
-      chatRef.value?.addMessage(nickname, message, false)
       if (!settingsStore.settings.hideChatBubbles) phaserRef.value?.showChatBubble(userId, message)
     }
   )
@@ -572,7 +573,7 @@ function subscribeAll() {
   userJoinSub = socketStore.subscribe(
     `/topic/plaza/${id}/users`,
     (msg) => {
-      const { type, userId, nickname, parts, layerOrder, rigPivots } = JSON.parse(msg.body)
+      const { type, userId, nickname, guildName, parts, layerOrder, rigPivots } = JSON.parse(msg.body)
       if (userId === String(userStore.user?.id)) return  // 내 입장/퇴장 브로드캐스트는 무시
       if (type === 'joined') {
         onlineUsers.value.set(userId, nickname)
@@ -585,7 +586,7 @@ function subscribeAll() {
         const rig = parseRigPivots(rigPivots)
         if (Object.keys(rig).length > 0) userRigs.value.set(userId, rig)
         // 움직이기 전에도 보이도록 스폰 지점에 바로 생성
-        phaserRef.value?.updateOtherPlayer(userId, null, null, 'down', nickname, parts, layerOrder, userRigs.value.get(userId))
+        phaserRef.value?.updateOtherPlayer(userId, null, null, 'down', nickname, parts, layerOrder, userRigs.value.get(userId), guildName)
       } else if (type === 'left') {
         onlineUsers.value.delete(userId)
         userParts.value.delete(userId)
@@ -660,14 +661,6 @@ function onPositionUpdate({ x, y, direction }) {
 }
 
 // 채팅 전송
-function onChatSend(message) {
-  const myNickname = userStore.user?.nickname
-  socketStore.publish(`/app/plaza/${plazaId}/chat`, { message, type: 'global' })
-  // 로컬에도 바로 표시
-  chatRef.value?.addMessage(myNickname, message, true)
-  if (!settingsStore.settings.hideChatBubbles) phaserRef.value?.showChatBubble('__me__', message)
-}
-
 // Phase 3: WebRTC 근접 음성 연결
 function onProximityEnter(userId) {
   webrtcService.connect(userId)
