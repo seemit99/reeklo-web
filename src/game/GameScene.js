@@ -204,8 +204,13 @@ export default class GameScene extends Phaser.Scene {
     if (!this.otherPlayers.has(userId)) {
       if (x == null || y == null) {
         const spawn = this.mapManager.getSpawnPoint()
-        x = spawn.x
-        y = spawn.y
+        // 입장 직후 아직 위치 패킷이 없는 유저들이 내 캐릭터와 정확히 겹치지 않도록
+        // userId 기반의 안정적인 오프셋을 적용한다. 실제 이동 패킷이 오면 즉시 정확한 좌표로 보정된다.
+        const seed = [...String(userId)].reduce((sum, ch) => sum + ch.charCodeAt(0), 0)
+        const angle = (seed % 12) * (Math.PI * 2 / 12)
+        const radius = 58 + (seed % 3) * 14
+        x = spawn.x + Math.cos(angle) * radius
+        y = spawn.y + Math.sin(angle) * radius
       }
       const other = new OtherPlayer(this, x, y, userId, nickname || userId, guildName || '')
       this.otherPlayers.set(userId, other)
