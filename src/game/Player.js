@@ -2,6 +2,7 @@ import Phaser from 'phaser'
 import CharacterRig from './CharacterRig'
 import { TEXT_RESOLUTION } from './display'
 import { showEmoteAbove } from './emote'
+import { getPerspectiveScale } from './perspective'
 
 export default class Player {
   constructor(scene, x, y, nickname = '나', guildName = '') {
@@ -67,10 +68,12 @@ export default class Player {
   syncVisuals() {
     const x = this.sprite.x
     const y = this.sprite.y
+    const perspective = getPerspectiveScale(y, this.scene.physics.world.bounds.height)
     this.rig.setPosition(x, y)
-    this.nameTag.setPosition(x, y - 38)
-    this.guildTag.setPosition(x, y + 42)
-    this.bubbleText.setPosition(x, y - 62)
+    this.rig.setPerspectiveScale(perspective)
+    this.nameTag.setPosition(x, y - 38 * perspective)
+    this.guildTag.setPosition(x, y + 42 * perspective)
+    this.bubbleText.setPosition(x, y - 62 * perspective)
   }
 
   // 커스텀 파츠 적용 (표준 규격 360x480 이미지 → 리그 슬롯 교체)

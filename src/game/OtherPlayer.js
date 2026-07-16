@@ -1,6 +1,7 @@
 import CharacterRig from './CharacterRig'
 import { TEXT_RESOLUTION } from './display'
 import { showEmoteAbove } from './emote'
+import { getPerspectiveScale } from './perspective'
 
 export default class OtherPlayer {
   constructor(scene, x, y, userId, nickname = '???', guildName = '') {
@@ -43,6 +44,7 @@ export default class OtherPlayer {
     }).setOrigin(0.5).setVisible(false).setDepth(21)
 
     this.bubbleTimer = null
+    this._syncAttachments()
   }
 
   setParts(parts) {
@@ -74,9 +76,11 @@ export default class OtherPlayer {
   _syncAttachments() {
     const x = this.sprite.x
     const y = this.sprite.y
-    this.nameTag.setPosition(x, y - 38)
-    this.guildTag.setPosition(x, y + 42)
-    this.bubbleText.setPosition(x, y - 62)
+    const perspective = getPerspectiveScale(y, this.scene.physics.world.bounds.height)
+    this.rig.setPerspectiveScale(perspective)
+    this.nameTag.setPosition(x, y - 38 * perspective)
+    this.guildTag.setPosition(x, y + 42 * perspective)
+    this.bubbleText.setPosition(x, y - 62 * perspective)
   }
 
   setIdentity(nickname, guildName = '') {
