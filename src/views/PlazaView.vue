@@ -713,7 +713,7 @@ async function goLobby() {
   height: 100vh;
   height: var(--app-vh, 100dvh); /* 모바일: 실제 보이는 높이, Electron: 타이틀바 제외 */
   overflow: hidden;
-  background: #1a1a2e;
+  background: transparent;
 }
 
 .hud {
@@ -729,14 +729,14 @@ async function goLobby() {
 }
 .hud button {
   padding: 6px 14px;
-  background: #7c3aed;
+  background: var(--glass-action);
   border: none;
   border-radius: 6px;
   color: #fff;
   cursor: pointer;
   font-size: 14px;
 }
-.hud button:hover { background: #6d28d9; }
+.hud button:hover { background: var(--glass-hover); }
 .plaza-name {
   color: #fff;
   font-weight: bold;
@@ -744,7 +744,7 @@ async function goLobby() {
 }
 .user-count {
   margin-left: auto;
-  color: #a78bfa;
+  color: var(--glass-text-bright);
   font-size: 14px;
 }
 
@@ -752,8 +752,8 @@ async function goLobby() {
 .ctx-menu {
   position: fixed;
   z-index: 150;
-  background: #16213e;
-  border: 1px solid #444;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border-strong);
   border-radius: 10px;
   padding: 6px;
   display: flex;
@@ -762,11 +762,11 @@ async function goLobby() {
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
 }
 .ctx-title {
-  color: #a78bfa;
+  color: var(--glass-text-bright);
   font-weight: bold;
   font-size: 0.85rem;
   padding: 6px 10px;
-  border-bottom: 1px solid #333;
+  border-bottom: 1px solid var(--glass-border);
   margin-bottom: 4px;
 }
 .ctx-menu button {
@@ -779,7 +779,7 @@ async function goLobby() {
   cursor: pointer;
   font-size: 0.85rem;
 }
-.ctx-menu button:hover { background: #0f3460; }
+.ctx-menu button:hover { background: var(--glass-bg-strong); }
 .ctx-menu button.danger { color: #f87171; }
 .ctx-title .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #555; margin-right: 6px; }
 .ctx-title .dot.on { background: #22c55e; }
@@ -794,7 +794,7 @@ async function goLobby() {
   gap: 4px;
   background: rgba(22, 33, 62, 0.85);
   backdrop-filter: blur(6px);
-  border: 1px solid #333;
+  border: 1px solid var(--glass-border);
   border-radius: 12px;
   padding: 6px 8px;
   z-index: 12;
@@ -808,13 +808,13 @@ async function goLobby() {
   border-radius: 8px;
   transition: transform 0.1s, background 0.1s;
 }
-.emote-bar button:hover { background: #0f3460; transform: scale(1.2); }
+.emote-bar button:hover { background: var(--glass-bg-strong); transform: scale(1.2); }
 
 /* 프로필 카드 */
 .profile-card {
   position: relative;
-  background: #16213e;
-  border: 1px solid #333;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
   border-radius: 16px;
   padding: 28px 24px 22px;
   width: 300px;
@@ -829,7 +829,7 @@ async function goLobby() {
   width: 72px; height: 72px;
   margin: 0 auto 12px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #7c3aed, #a78bfa);
+  background: linear-gradient(135deg, var(--glass-action), var(--glass-text-bright));
   display: flex; align-items: center; justify-content: center;
   font-size: 32px; font-weight: bold;
 }
@@ -837,29 +837,29 @@ async function goLobby() {
 .profile-username { color: #888; font-size: 0.82rem; margin-bottom: 10px; }
 .profile-username .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #555; margin: 0 4px 0 8px; }
 .profile-username .dot.on { background: #22c55e; }
-.profile-game { color: #a78bfa; font-size: 0.88rem; margin-bottom: 8px; }
+.profile-game { color: var(--glass-text-bright); font-size: 0.88rem; margin-bottom: 8px; }
 .profile-bio {
   color: #ccc; font-size: 0.88rem; margin: 10px 0;
-  background: #0f3460; border-radius: 8px; padding: 12px; min-height: 40px;
+  background: var(--glass-bg-strong); border-radius: 8px; padding: 12px; min-height: 40px;
 }
 .profile-since { color: #666; font-size: 0.75rem; margin-bottom: 14px; }
 .profile-actions { display: flex; gap: 8px; }
 .profile-actions button {
   flex: 1;
-  background: #7c3aed; border: none; border-radius: 8px;
+  background: var(--glass-action); border: none; border-radius: 8px;
   color: #fff; padding: 9px; cursor: pointer; font-size: 0.85rem;
 }
-.profile-actions button:hover { background: #6d28d9; }
+.profile-actions button:hover { background: var(--glass-hover); }
 
 /* 신고 모달 */
 .report-modal { width: 340px; }
 .report-modal select, .report-modal textarea {
-  background: #0f3460; border: 1px solid #333; border-radius: 6px;
+  background: var(--glass-bg-strong); border: 1px solid var(--glass-border); border-radius: 6px;
   color: #fff; padding: 9px 12px; outline: none; width: 100%; font-family: inherit;
 }
 
 .decor-btn {
-  background: #7c3aed; border: none; border-radius: 6px;
+  background: var(--glass-action); border: none; border-radius: 6px;
   color: #fff; padding: 6px 12px; cursor: pointer; font-size: 13px;
 }
 .decor-btn.active { background: #ef4444; }
@@ -871,7 +871,7 @@ async function goLobby() {
   width: min(640px, 94vw);
   background: rgba(22, 33, 62, 0.95);
   backdrop-filter: blur(6px);
-  border: 1px solid #7c3aed;
+  border: 1px solid var(--glass-action);
   border-radius: 12px;
   padding: 10px;
   z-index: 30;
@@ -882,19 +882,19 @@ async function goLobby() {
   max-height: 96px; overflow-y: auto;
 }
 .decor-palette button {
-  background: #0f3460; border: 1px solid #333; border-radius: 8px;
+  background: var(--glass-bg-strong); border: 1px solid var(--glass-border); border-radius: 8px;
   font-size: 24px; padding: 4px 8px; cursor: pointer;
 }
-.decor-palette button:hover { border-color: #7c3aed; transform: scale(1.1); }
+.decor-palette button:hover { border-color: var(--glass-action); transform: scale(1.1); }
 .decor-controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .decor-controls .hint { color: #999; font-size: 0.78rem; }
 .decor-controls .spacer { flex: 1; }
 .decor-controls button {
-  background: #0f3460; border: 1px solid #444; border-radius: 6px;
+  background: var(--glass-bg-strong); border: 1px solid var(--glass-border-strong); border-radius: 6px;
   color: #ccc; padding: 6px 10px; cursor: pointer; font-size: 0.8rem;
 }
 .decor-controls button.danger { color: #f87171; border-color: #7a3030; }
-.decor-controls button.save { background: #7c3aed; border-color: #7c3aed; color: #fff; }
+.decor-controls button.save { background: var(--glass-action); border-color: var(--glass-action); color: #fff; }
 
 .settings-btn {
   background: none !important;
@@ -910,8 +910,8 @@ async function goLobby() {
   top: 48px;
   right: 16px;
   width: 230px;
-  background: #16213e;
-  border: 1px solid #333;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
   border-radius: 10px;
   padding: 14px;
   z-index: 30;
@@ -934,7 +934,7 @@ async function goLobby() {
   display: flex;
   justify-content: space-between;
 }
-.zoom-value { color: #a78bfa; font-weight: bold; }
+.zoom-value { color: var(--glass-text-bright); font-weight: bold; }
 .zoom-row {
   display: flex;
   align-items: center;
@@ -942,29 +942,29 @@ async function goLobby() {
 }
 .zoom-row input[type='range'] {
   flex: 1;
-  accent-color: #7c3aed;
+  accent-color: var(--glass-action);
 }
 .zoom-step {
   width: 26px; height: 26px;
-  background: #0f3460;
-  border: 1px solid #333;
+  background: var(--glass-bg-strong);
+  border: 1px solid var(--glass-border);
   border-radius: 6px;
   color: #fff;
   cursor: pointer;
   font-size: 14px;
   line-height: 1;
 }
-.zoom-step:hover { border-color: #7c3aed; }
+.zoom-step:hover { border-color: var(--glass-action); }
 .zoom-reset {
   padding: 6px;
-  background: #0f3460;
-  border: 1px solid #333;
+  background: var(--glass-bg-strong);
+  border: 1px solid var(--glass-border);
   border-radius: 6px;
-  color: #a78bfa;
+  color: var(--glass-text-bright);
   cursor: pointer;
   font-size: 0.8rem;
 }
-.zoom-reset:hover { border-color: #7c3aed; }
+.zoom-reset:hover { border-color: var(--glass-action); }
 .zoom-hint { color: #666; font-size: 0.75rem; text-align: center; }
 
 .connection-status {
@@ -982,8 +982,8 @@ async function goLobby() {
   position: absolute;
   right: 0; top: 0; bottom: 0;
   width: 280px;
-  background: #16213e;
-  border-left: 1px solid #333;
+  background: var(--glass-bg);
+  border-left: 1px solid var(--glass-border);
   display: flex;
   flex-direction: column;
   z-index: 20;
@@ -993,7 +993,7 @@ async function goLobby() {
   justify-content: space-between;
   align-items: center;
   padding: 12px 16px;
-  border-bottom: 1px solid #333;
+  border-bottom: 1px solid var(--glass-border);
 }
 .room-panel-header h3 { color: #fff; font-size: 1rem; }
 .room-panel-header button {
@@ -1004,21 +1004,21 @@ async function goLobby() {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background: #0f3460;
+  background: var(--glass-bg-strong);
   padding: 10px 14px;
   border-radius: 8px;
   cursor: pointer;
   border: 1px solid transparent;
   transition: border-color 0.2s;
 }
-.room-card:hover { border-color: #7c3aed; }
+.room-card:hover { border-color: var(--glass-action); }
 .room-title { color: #fff; font-size: 0.9rem; }
 .room-info { color: #888; font-size: 0.8rem; }
 .empty { color: #555; text-align: center; margin-top: 20px; }
 .create-btn {
   margin: 12px;
   padding: 10px;
-  background: #7c3aed;
+  background: var(--glass-action);
   border: none;
   border-radius: 8px;
   color: #fff;
@@ -1031,10 +1031,10 @@ async function goLobby() {
   position: absolute;
   bottom: 80px;
   right: 16px;
-  background: #16213e;
-  border: 1px solid #7c3aed;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-action);
   border-radius: 8px;
-  color: #a78bfa;
+  color: var(--glass-text-bright);
   padding: 8px 14px;
   cursor: pointer;
   font-size: 0.85rem;
@@ -1052,8 +1052,8 @@ async function goLobby() {
   z-index: 100;
 }
 .modal {
-  background: #16213e;
-  border: 1px solid #333;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
   border-radius: 12px;
   padding: 24px;
   width: 320px;
@@ -1063,8 +1063,8 @@ async function goLobby() {
 }
 .modal h3 { color: #fff; margin-bottom: 4px; }
 .modal input, .modal select {
-  background: #0f3460;
-  border: 1px solid #333;
+  background: var(--glass-bg-strong);
+  border: 1px solid var(--glass-border);
   border-radius: 6px;
   padding: 8px 12px;
   color: #fff;
@@ -1074,9 +1074,9 @@ async function goLobby() {
 .modal-actions { display: flex; gap: 8px; justify-content: flex-end; }
 .modal-actions button {
   padding: 8px 16px; border: none; border-radius: 6px; cursor: pointer;
-  background: #333; color: #fff;
+  background: var(--glass-border); color: #fff;
 }
-.modal-actions button.primary { background: #7c3aed; }
+.modal-actions button.primary { background: var(--glass-action); }
 
 /* 트랜지션 */
 .slide-enter-active, .slide-leave-active { transition: transform 0.25s ease; }

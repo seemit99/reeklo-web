@@ -4,28 +4,149 @@
   box-sizing: border-box;
 }
 
-body {
-  font-family: 'Segoe UI', system-ui, sans-serif;
-  background: #1a1a2e;
-  color: #ffffff;
-  overflow: hidden;
+:root {
+  color-scheme: dark;
+
+  --color-primary: rgba(255, 255, 255, 0.88);
+  --color-bg: #090c10;
+  --color-surface: rgba(255, 255, 255, 0.07);
+  --color-border: rgba(255, 255, 255, 0.16);
+  --color-text: #f7f9fb;
+  --color-muted: rgba(235, 240, 245, 0.58);
+
+  --app-bg: transparent;
+  --glass-bg: rgba(255, 255, 255, 0.065);
+  --glass-bg-soft: rgba(255, 255, 255, 0.035);
+  --glass-bg-strong: rgba(12, 16, 21, 0.58);
+  --glass-action: rgba(255, 255, 255, 0.16);
+  --glass-action-strong: rgba(255, 255, 255, 0.22);
+  --glass-hover: rgba(255, 255, 255, 0.24);
+  --glass-border: rgba(255, 255, 255, 0.14);
+  --glass-border-strong: rgba(255, 255, 255, 0.24);
+  --glass-text-bright: rgba(255, 255, 255, 0.94);
+  --glass-text-muted: rgba(235, 240, 245, 0.6);
+  --glass-shadow: 0 18px 48px rgba(0, 0, 0, 0.28);
+  --glass-shadow-soft: 0 8px 24px rgba(0, 0, 0, 0.18);
+  --glass-blur: blur(20px) saturate(125%);
+  --glass-blur-soft: blur(12px) saturate(115%);
 }
 
-:root {
-  --color-primary: #7c3aed;
-  --color-bg: #1a1a2e;
-  --color-surface: #16213e;
-  --color-border: #333;
-  --color-text: #ffffff;
-  --color-muted: #888888;
+html,
+body,
+#app {
+  width: 100%;
+  height: 100%;
+}
+
+body {
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  color: var(--color-text);
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 14% 12%, rgba(255, 255, 255, 0.13), transparent 28%),
+    radial-gradient(circle at 86% 82%, rgba(255, 255, 255, 0.08), transparent 34%),
+    linear-gradient(145deg, #181d22 0%, #0b0e12 48%, #161a1f 100%);
+  background-attachment: fixed;
+}
+
+button,
+input,
+textarea,
+select {
+  font-family: inherit;
 }
 
 button {
-  font-family: inherit;
+  color: inherit;
 }
 
-input, textarea {
-  font-family: inherit;
-  color: #fff;
+input,
+textarea,
+select {
+  color: var(--color-text);
 }
-</style>
+
+::selection {
+  color: #0b0e12;
+  background: rgba(255, 255, 255, 0.86);
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.22);
+  border-radius: 999px;
+}
+
+/* Shared translucent surfaces. Component-scoped rules still own spacing and layout. */
+:where(
+  .titlebar,
+  .header,
+  .checkin,
+  .onboard,
+  .plaza-card,
+  .guild-banner,
+  .member-row,
+  .guild-chat,
+  .guild-card,
+  .card,
+  section,
+  .sidebar,
+  .text,
+  .chat-panel,
+  .friends-panel,
+  .toast,
+  .whisper-msg,
+  .invite-card,
+  .hud,
+  .ctx-menu,
+  .emote-bar,
+  .profile-card,
+  .decor-toolbar,
+  .settings-panel,
+  .room-panel,
+  .modal,
+  .category-panel,
+  .equipped-summary,
+  .layer-panel,
+  .parts-panel,
+  .part-card,
+  .bone-toolbar
+) {
+  -webkit-backdrop-filter: var(--glass-blur-soft);
+  backdrop-filter: var(--glass-blur-soft);
+}
+
+:where(
+  .onboard,
+  .guild-banner,
+  .guild-chat,
+  .guild-card,
+  .friends-panel,
+  .profile-card,
+  .decor-toolbar,
+  .settings-panel,
+  .room-panel,
+  .modal,
+  section
+) {
+  box-shadow: var(--glass-shadow-soft);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
