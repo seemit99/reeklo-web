@@ -173,7 +173,7 @@ async function changePassword() {
   height: var(--app-vh, 100dvh);
   overflow-y: auto;            /* 내용이 길면 내부 스크롤 (프로필/계정 섹션이 잘리던 문제) */
   -webkit-overflow-scrolling: touch;
-  background: transparent;
+  background: #1a1a2e;
   color: #fff;
   padding: 20px;
   padding-bottom: 80px;        /* 친구 FAB·하단 여백 확보 */
@@ -187,8 +187,8 @@ async function changePassword() {
   margin: 0 auto 20px;
 }
 .header button {
-  background: var(--glass-bg);
-  border: 1px solid var(--glass-border-strong);
+  background: #16213e;
+  border: 1px solid #444;
   border-radius: 8px;
   color: #ccc;
   padding: 7px 14px;
@@ -204,12 +204,12 @@ async function changePassword() {
   gap: 16px;
 }
 section {
-  background: var(--glass-bg);
-  border: 1px solid var(--glass-border);
+  background: #16213e;
+  border: 1px solid #2a2a4a;
   border-radius: 12px;
   padding: 16px;
 }
-section h3 { font-size: 0.95rem; color: var(--glass-text-bright); margin-bottom: 12px; }
+section h3 { font-size: 0.95rem; color: #a78bfa; margin-bottom: 12px; }
 .row {
   display: flex;
   align-items: center;
@@ -222,17 +222,17 @@ section h3 { font-size: 0.95rem; color: var(--glass-text-bright); margin-bottom:
 .row.col { flex-direction: column; align-items: stretch; }
 .row.col span { margin-bottom: 6px; }
 .row textarea, .row input {
-  background: var(--glass-bg-strong); border: 1px solid var(--glass-border-strong); border-radius: 6px;
+  background: #0f3460; border: 1px solid #444; border-radius: 6px;
   color: #fff; padding: 8px 10px; outline: none; font-family: inherit; width: 100%;
 }
 .row input { max-width: 200px; }
 .row span { display: flex; flex-direction: column; gap: 2px; }
 .row small { color: #777; font-size: 0.75rem; }
-.row input[type='checkbox'] { width: 18px; height: 18px; accent-color: var(--glass-action); cursor: pointer; }
-.row input[type='range'] { width: 160px; accent-color: var(--glass-action); }
+.row input[type='checkbox'] { width: 18px; height: 18px; accent-color: #7c3aed; cursor: pointer; }
+.row input[type='range'] { width: 160px; accent-color: #7c3aed; }
 .row select {
-  background: var(--glass-bg-strong);
-  border: 1px solid var(--glass-border-strong);
+  background: #0f3460;
+  border: 1px solid #444;
   border-radius: 6px;
   color: #fff;
   padding: 6px 10px;
@@ -240,18 +240,18 @@ section h3 { font-size: 0.95rem; color: var(--glass-text-bright); margin-bottom:
 }
 .hint { color: #666; font-size: 0.78rem; margin-top: 8px; }
 .btn {
-  background: var(--glass-bg-strong);
-  border: 1px solid var(--glass-border-strong);
+  background: #0f3460;
+  border: 1px solid #444;
   border-radius: 6px;
   color: #fff;
   padding: 6px 14px;
   cursor: pointer;
 }
-.btn.primary { background: var(--glass-action); border-color: var(--glass-action); }
+.btn.primary { background: #7c3aed; border-color: #7c3aed; }
 .pw-form { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
 .pw-form input {
-  background: var(--glass-bg-strong);
-  border: 1px solid var(--glass-border-strong);
+  background: #0f3460;
+  border: 1px solid #444;
   border-radius: 6px;
   color: #fff;
   padding: 9px 12px;

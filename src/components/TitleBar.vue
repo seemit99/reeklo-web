@@ -22,8 +22,8 @@ const controls = window.electronAPI?.windowControls ?? {}
   align-items: center;
   gap: 8px;
   padding-left: 12px;
-  background: var(--glass-bg-strong);
-  border-bottom: 1px solid var(--glass-border);
+  background: #0d1124;
+  border-bottom: 1px solid #232a4d;
   -webkit-app-region: drag; /* 빈 영역 드래그로 창 이동 */
   user-select: none;
   position: relative;
@@ -32,7 +32,7 @@ const controls = window.electronAPI?.windowControls ?? {}
 .tb-icon { font-size: 13px; }
 .tb-title {
   font-size: 12px;
-  color: var(--glass-text-muted);
+  color: #8b93b8;
   letter-spacing: 0.1em;
 }
 .tb-controls {
@@ -46,7 +46,7 @@ const controls = window.electronAPI?.windowControls ?? {}
   height: 100%;
   border: none;
   background: transparent;
-  color: var(--glass-text-muted);
+  color: #8b93b8;
   cursor: pointer;
   font-size: 11px;
   display: flex;
