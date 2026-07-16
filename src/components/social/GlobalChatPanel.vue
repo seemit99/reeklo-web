@@ -33,7 +33,7 @@
 </template>
 
 <script setup>
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useChatStore } from '@/stores/chatStore'
 import { useSocketStore } from '@/stores/socketStore'
 
@@ -62,6 +62,18 @@ function submit() {
 function leaveChat() {
   inputRef.value?.blur()
 }
+
+function enterChat(event) {
+  if (event.key !== 'Enter' || document.activeElement === inputRef.value) return
+  const active = document.activeElement
+  if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.tagName === 'SELECT' || active.isContentEditable)) return
+  event.preventDefault()
+  collapsed.value = false
+  nextTick(() => inputRef.value?.focus())
+}
+
+onMounted(() => window.addEventListener('keydown', enterChat))
+onUnmounted(() => window.removeEventListener('keydown', enterChat))
 </script>
 
 <style scoped>
