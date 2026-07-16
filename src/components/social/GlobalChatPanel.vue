@@ -52,7 +52,10 @@ watch(() => chatStore.messages.length, () => nextTick(() => {
 }))
 
 function submit() {
-  if (!text.value.trim()) return
+  if (!text.value.trim()) {
+    inputRef.value?.blur()
+    return
+  }
   if (chatStore.send(socketStore.client, channel.value, text.value)) {
     text.value = ''
     inputRef.value?.blur()
