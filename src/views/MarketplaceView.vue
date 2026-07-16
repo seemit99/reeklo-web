@@ -111,7 +111,7 @@ async function buy(p) {
 <style scoped>
 .market {
   min-height: var(--app-vh, 100dvh);
-  background: transparent;
+  background: #1a1a2e;
   color: #fff;
   padding: 20px;
 }
@@ -123,12 +123,12 @@ async function buy(p) {
   margin: 0 auto 16px;
 }
 .header button {
-  background: var(--glass-bg); border: 1px solid var(--glass-border-strong); border-radius: 8px;
+  background: #16213e; border: 1px solid #444; border-radius: 8px;
   color: #ccc; padding: 7px 14px; cursor: pointer;
 }
 .header h2 { font-size: 1.2rem; flex: 1; }
 .coin {
-  background: var(--glass-bg-strong); border: 1px solid var(--glass-action); border-radius: 8px;
+  background: #0f3460; border: 1px solid #7c3aed; border-radius: 8px;
   padding: 6px 14px; color: #ffd76a; font-weight: bold;
 }
 .tabs {
@@ -136,20 +136,20 @@ async function buy(p) {
   display: flex; flex-wrap: wrap; gap: 6px;
 }
 .tabs button {
-  background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: 16px;
+  background: #16213e; border: 1px solid #333; border-radius: 16px;
   color: #999; padding: 6px 14px; cursor: pointer; font-size: 0.85rem;
 }
-.tabs button.active { background: var(--glass-action); border-color: var(--glass-action); color: #fff; }
+.tabs button.active { background: #7c3aed; border-color: #7c3aed; color: #fff; }
 .message {
   max-width: 900px; margin: 0 auto 12px;
-  color: var(--glass-text-bright); font-size: 0.88rem; text-align: center;
+  color: #a78bfa; font-size: 0.88rem; text-align: center;
 }
 .grid {
   max-width: 900px; margin: 0 auto;
   display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px;
 }
 .card {
-  background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: 12px;
+  background: #16213e; border: 1px solid #2a2a4a; border-radius: 12px;
   padding: 10px; display: flex; flex-direction: column; gap: 8px;
 }
 .thumb {
@@ -161,18 +161,18 @@ async function buy(p) {
 .thumb img { width: 100%; height: 100%; object-fit: contain; }
 .type-tag {
   position: absolute; top: 6px; left: 6px;
-  background: rgba(0,0,0,0.6); color: var(--glass-text-bright);
+  background: rgba(0,0,0,0.6); color: #a78bfa;
   font-size: 0.7rem; padding: 2px 7px; border-radius: 8px;
 }
 .info { display: flex; justify-content: space-between; align-items: center; }
 .name { font-size: 0.88rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .meta { color: #777; font-size: 0.72rem; flex-shrink: 0; }
 .buy {
-  background: var(--glass-action); border: none; border-radius: 8px;
+  background: #7c3aed; border: none; border-radius: 8px;
   color: #fff; padding: 9px; cursor: pointer; font-size: 0.85rem; font-weight: 600;
 }
-.buy:hover:not(:disabled) { background: var(--glass-hover); }
-.buy:disabled { background: var(--glass-border); color: #777; cursor: default; }
-.buy.owned { background: var(--glass-bg-strong); color: #22c55e; }
+.buy:hover:not(:disabled) { background: #6d28d9; }
+.buy:disabled { background: #2a2a4a; color: #777; cursor: default; }
+.buy.owned { background: #0f3460; color: #22c55e; }
 .empty { text-align: center; color: #555; margin-top: 60px; }
 </style>
