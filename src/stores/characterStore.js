@@ -83,6 +83,29 @@ export const useCharacterStore = defineStore('character', () => {
     return partRes.data
   }
 
+  async function updatePart(id, file, name, partType, price = 0, pivot = null) {
+    let imageUrl
+    if (file) {
+      const formData = new FormData()
+      formData.append('file', file)
+      const uploadRes = await api.post('/api/uploads', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      })
+      imageUrl = uploadRes.data.url
+    }
+    const res = await api.put(`/api/parts/${id}`, {
+      name,
+      partType,
+      price,
+      ...(imageUrl ? { imageUrl } : {}),
+      pivotX: pivot ? Math.round(pivot.x) : null,
+      pivotY: pivot ? Math.round(pivot.y) : null
+    })
+    const index = parts.value.findIndex(p => p.id === id)
+    if (index >= 0) parts.value[index] = res.data
+    return res.data
+  }
+
   async function deletePart(id) {
     await api.delete(`/api/parts/${id}`)
     parts.value = parts.value.filter(p => p.id !== id)
@@ -101,6 +124,7 @@ export const useCharacterStore = defineStore('character', () => {
     fetchPreset,
     savePreset,
     uploadAndCreatePart,
+    updatePart,
     deletePart
   }
 })

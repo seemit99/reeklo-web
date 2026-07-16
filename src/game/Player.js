@@ -4,7 +4,7 @@ import { TEXT_RESOLUTION } from './display'
 import { showEmoteAbove } from './emote'
 
 export default class Player {
-  constructor(scene, x, y, nickname = '나') {
+  constructor(scene, x, y, nickname = '나', guildName = '') {
     this.scene = scene
     this.speed = 180
     this.direction = 'left'   // 기본 원화가 왼쪽을 봄 — 'left'/'right'만 사용 (좌우 반전용)
@@ -12,31 +12,45 @@ export default class Player {
     this.isMoving = false
 
     // physics body (보이지 않는 원 — 충돌/이동용)
-    this.sprite = scene.add.circle(x, y, 18, 0x7c3aed).setVisible(false)
+    this.sprite = scene.add.circle(x, y, 18, 0x38bdf8).setVisible(false)
     scene.physics.add.existing(this.sprite)
     this.sprite.body.setCollideWorldBounds(true)
 
     // 캐릭터 리그 (맵 depth 0 위)
-    this.rig = new CharacterRig(scene, x, y).setDepth(5)
+    // 내 캐릭터는 다른 사용자와 겹쳐도 항상 화면 앞쪽에 보이도록 한다.
+    this.rig = new CharacterRig(scene, x, y).setDepth(15)
+
+    // 캐릭터가 바닥에 붙어 보이도록 발밑에만 은은한 그림자를 둔다.
+    this.shadow = scene.add.ellipse(x, y + 18, 38, 14, 0x000000, 0.25).setDepth(14)
 
     // 닉네임 (파츠/리그보다 위)
-    this.nameTag = scene.add.text(x, y - 38, nickname, {
+    this.nickname = nickname
+    this.guildName = guildName || ''
+    this.nameTag = scene.add.text(x, y - 38, this.nickname, {
       fontSize: '12px',
       color: '#ffffff',
       backgroundColor: '#00000088',
       padding: { x: 4, y: 2 },
       resolution: TEXT_RESOLUTION   // 카메라 줌으로 확대돼도 선명하게
-    }).setOrigin(0.5).setDepth(20)
+    }).setOrigin(0.5).setDepth(30)
+
+    this.guildTag = scene.add.text(x, y + 42, this.guildName ? `[${this.guildName}]` : '', {
+      fontSize: '11px',
+      color: '#bae6fd',
+      backgroundColor: '#00000088',
+      padding: { x: 4, y: 2 },
+      resolution: TEXT_RESOLUTION
+    }).setOrigin(0.5).setDepth(30).setVisible(!!this.guildName)
 
     // 채팅 말풍선 (숨김 상태, 항상 최상단)
     this.bubbleText = scene.add.text(x, y - 62, '', {
       fontSize: '13px',
       color: '#ffffff',
-      backgroundColor: '#7c3aedcc',
+      backgroundColor: '#0369a1dd',
       padding: { x: 8, y: 4 },
       wordWrap: { width: 160 },
       resolution: TEXT_RESOLUTION
-    }).setOrigin(0.5).setVisible(false).setDepth(21)
+    }).setOrigin(0.5).setVisible(false).setDepth(31)
 
     this.bubbleTimer = null
 
@@ -45,12 +59,21 @@ export default class Player {
     scene.events.on(Phaser.Scenes.Events.POST_UPDATE, this.syncVisuals, this)
   }
 
+  setIdentity(nickname, guildName = '') {
+    this.nickname = nickname || this.nickname
+    this.guildName = guildName || ''
+    this.nameTag.setText(this.nickname)
+    this.guildTag.setText(this.guildName ? `[${this.guildName}]` : '').setVisible(!!this.guildName)
+  }
+
   // 물리 확정 위치로 그림 요소들 이동
   syncVisuals() {
     const x = this.sprite.x
     const y = this.sprite.y
+    this.shadow.setPosition(x, y + 18)
     this.rig.setPosition(x, y)
     this.nameTag.setPosition(x, y - 38)
+    this.guildTag.setPosition(x, y + 42)
     this.bubbleText.setPosition(x, y - 62)
   }
 
@@ -133,8 +156,10 @@ export default class Player {
   destroy() {
     this.scene.events.off(Phaser.Scenes.Events.POST_UPDATE, this.syncVisuals, this)
     this.rig.destroy()
+    this.shadow.destroy()
     this.sprite.destroy()
     this.nameTag.destroy()
+    this.guildTag.destroy()
     this.bubbleText.destroy()
   }
 }

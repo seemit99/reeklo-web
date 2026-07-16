@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, session, shell } = require('electron')
+const { app, BrowserWindow, ipcMain, session, shell, screen } = require('electron')
 const path = require('path')
 
 // 패키징 여부로 dev/prod 판별 (NODE_ENV 불필요)
@@ -7,11 +7,12 @@ const isDev = !app.isPackaged
 const APP_URL = process.env.REEKLO_URL || 'https://reeklo.com'
 
 function createWindow() {
+  const workArea = screen.getPrimaryDisplay().workAreaSize
   const win = new BrowserWindow({
-    width: 1280,
-    height: 800,
-    minWidth: 1024,
-    minHeight: 600,
+    width: Math.min(1600, workArea.width),
+    height: Math.min(1000, workArea.height),
+    minWidth: 1100,
+    minHeight: 700,
     backgroundColor: '#1a1a2e',
     frame: false, // Discord식 — 네이티브 타이틀바/메뉴 제거, 창 제어는 웹 타이틀바에서
     webPreferences: {
@@ -30,7 +31,10 @@ function createWindow() {
     win.loadURL(APP_URL)
   }
 
-  win.once('ready-to-show', () => win.show())
+  win.once('ready-to-show', () => {
+    win.maximize()
+    win.show()
+  })
 
   // 새 창(외부 링크)은 기본 브라우저로
   win.webContents.setWindowOpenHandler(({ url }) => {

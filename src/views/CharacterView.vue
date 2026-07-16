@@ -150,6 +150,7 @@
             :class="{ equipped: isEquipped(part) }"
             :style="{ '--i': idx + 1 }"
             @click="toggleEquip(part)"
+            @dblclick.stop.prevent="openPartEditor(part)"
           >
             <img v-if="part.imageUrl" :src="part.imageUrl" class="part-img" alt="" />
             <div v-else class="part-img-placeholder">{{ currentCategory.icon }}</div>
@@ -177,7 +178,7 @@
     <!-- 업로드 모달 (정렬 에디터 포함) -->
     <div v-if="showUploadModal" class="modal-overlay" @click.self="closeUpload">
       <div class="modal" :class="{ wide: editorImg }">
-        <h3>새 파츠 추가</h3>
+        <h3>{{ editingPart ? '파츠 수정' : '새 파츠 추가' }}</h3>
 
         <div class="upload-body">
           <!-- 정렬 에디터 — 파일 선택 후 표시 -->
@@ -240,7 +241,7 @@
             <div class="form-group">
               <label>이미지 파일</label>
               <input type="file" accept="image/*" @change="onFileChange" />
-              <span class="form-hint">아무 위치/크기로 그린 이미지여도 OK — 직접 맞춰서 올려요</span>
+              <span class="form-hint">{{ editingPart ? '이미지를 바꾸려면 새 파일을 선택하세요' : '아무 위치/크기로 그린 이미지여도 OK — 직접 맞춰서 올려요' }}</span>
             </div>
             <div class="form-group">
               <label>파츠 이름</label>
@@ -253,6 +254,10 @@
                   {{ cat.icon }} {{ cat.label }}
                 </option>
               </select>
+            </div>
+            <div class="form-group">
+              <label>가격</label>
+              <input v-model.number="uploadForm.price" type="number" min="0" step="1" />
             </div>
 
             <template v-if="editorImg">
@@ -291,7 +296,7 @@
             <div class="modal-actions">
               <button class="btn-cancel" @click="closeUpload">취소</button>
               <button class="btn-confirm" :disabled="uploading" @click="handleUpload">
-                {{ uploading ? '업로드 중...' : '추가하기' }}
+                {{ uploading ? '저장 중...' : (editingPart ? '수정 저장' : '추가하기') }}
               </button>
             </div>
           </div>
@@ -302,7 +307,7 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, computed, watch, onMounted, nextTick } from 'vue'
 import { useCharacterStore } from '@/stores/characterStore'
 import { useUserStore } from '@/stores/userStore'
 import { RIG_SPEC } from '@/game/rigSpec'
@@ -342,7 +347,8 @@ let pendingDeleteTimer = null
 const showUploadModal = ref(false)
 const uploading = ref(false)
 const uploadError = ref('')
-const uploadForm = ref({ file: null, name: '', partType: 'HEAD' })
+const editingPart = ref(null)
+const uploadForm = ref({ file: null, name: '', partType: 'HEAD', price: 0 })
 
 // ── 정렬 에디터 상태 ──────────────────────────
 // 캔버스 좌표계는 표준 규격 360x480. x/y는 업로드 이미지 "중심"의 캔버스 좌표.
@@ -633,12 +639,43 @@ async function exportAlignedFile() {
 function closeUpload() {
   showUploadModal.value = false
   uploadError.value = ''
-  uploadForm.value = { file: null, name: '', partType: 'HEAD' }
+  editingPart.value = null
+  uploadForm.value = { file: null, name: '', partType: 'HEAD', price: 0 }
   editorImg.value = null
   pins.value = []
   pinMode.value = false
   boneOverride.value = null
   if (editorObjectUrl) { URL.revokeObjectURL(editorObjectUrl); editorObjectUrl = null }
+}
+
+async function openPartEditor(part) {
+  if (!isMine(part)) return
+  editingPart.value = part
+  uploadForm.value = {
+    file: null,
+    name: part.name,
+    partType: part.partType,
+    price: part.price ?? 0
+  }
+  showUploadModal.value = true
+  await nextTick()
+
+  const img = new Image()
+  img.onload = () => {
+    editorImg.value = img
+    fitImage()
+    const base = effectiveBones.value[part.partType]
+    if (base && part.pivotX != null && part.pivotY != null) {
+      const dx = part.pivotX - base.from[0]
+      const dy = part.pivotY - base.from[1]
+      boneOverride.value = {
+        from: [part.pivotX, part.pivotY],
+        to: [base.to[0] + dx, base.to[1] + dy]
+      }
+    }
+  }
+  img.onerror = () => { uploadError.value = '기존 파츠 이미지를 불러오지 못했습니다.' }
+  img.src = part.imageUrl
 }
 
 const currentCategory = computed(() =>
@@ -774,7 +811,7 @@ function onFileChange(e) {
 
 async function handleUpload() {
   uploadError.value = ''
-  if (!uploadForm.value.file) { uploadError.value = '파일을 선택해주세요.'; return }
+  if (!editingPart.value && !uploadForm.value.file) { uploadError.value = '파일을 선택해주세요.'; return }
   if (!uploadForm.value.name.trim()) { uploadError.value = '이름을 입력해주세요.'; return }
   uploading.value = true
   try {
@@ -784,13 +821,18 @@ async function handleUpload() {
     const pivot = activeBone.value
       ? { x: activeBone.value.from[0], y: activeBone.value.from[1] }
       : null
-    const newPart = await characterStore.uploadAndCreatePart(
-      file,
-      uploadForm.value.name.trim(),
-      uploadForm.value.partType,
-      0,
-      pivot
-    )
+    const oldPart = editingPart.value
+    const newPart = oldPart
+      ? await characterStore.updatePart(
+          oldPart.id, file, uploadForm.value.name.trim(), uploadForm.value.partType,
+          Math.max(0, Number(uploadForm.value.price) || 0), pivot)
+      : await characterStore.uploadAndCreatePart(
+          file, uploadForm.value.name.trim(), uploadForm.value.partType,
+          Math.max(0, Number(uploadForm.value.price) || 0), pivot)
+    if (oldPart && oldPart.partType !== newPart.partType) {
+      const oldKey = slotKey(oldPart.partType)
+      if (characterStore.preset[oldKey] === oldPart.id) characterStore.preset[oldKey] = null
+    }
     // 업로드한 파츠 즉시 장착
     characterStore.preset[slotKey(newPart.partType)] = newPart.id
     selectedCategory.value = newPart.partType

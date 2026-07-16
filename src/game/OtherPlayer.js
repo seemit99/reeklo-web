@@ -1,9 +1,10 @@
 import CharacterRig from './CharacterRig'
 import { TEXT_RESOLUTION } from './display'
 import { showEmoteAbove } from './emote'
+import { getDistanceAlpha } from './distanceFade'
 
 export default class OtherPlayer {
-  constructor(scene, x, y, userId, nickname = '???') {
+  constructor(scene, x, y, userId, nickname = '???', guildName = '') {
     this.scene = scene
     this.userId = userId
     this.direction = 'down'
@@ -14,13 +15,23 @@ export default class OtherPlayer {
     this.sprite = this.rig.container
 
     // 닉네임 (다른 유저는 주황 톤)
-    this.nameTag = scene.add.text(x, y - 38, nickname, {
+    this.nickname = nickname
+    this.guildName = guildName || ''
+    this.nameTag = scene.add.text(x, y - 38, this.nickname, {
       fontSize: '12px',
       color: '#ffcc88',
       backgroundColor: '#00000088',
       padding: { x: 4, y: 2 },
       resolution: TEXT_RESOLUTION   // 카메라 줌으로 확대돼도 선명하게
     }).setOrigin(0.5).setDepth(20)
+
+    this.guildTag = scene.add.text(x, y + 42, this.guildName ? `[${this.guildName}]` : '', {
+      fontSize: '11px',
+      color: '#facc15',
+      backgroundColor: '#00000088',
+      padding: { x: 4, y: 2 },
+      resolution: TEXT_RESOLUTION
+    }).setOrigin(0.5).setDepth(20).setVisible(!!this.guildName)
 
     // 채팅 말풍선 (항상 최상단)
     this.bubbleText = scene.add.text(x, y - 62, '', {
@@ -33,6 +44,7 @@ export default class OtherPlayer {
     }).setOrigin(0.5).setVisible(false).setDepth(21)
 
     this.bubbleTimer = null
+    this._syncAttachments()
   }
 
   setParts(parts) {
@@ -59,17 +71,34 @@ export default class OtherPlayer {
     // 기본 원화가 왼쪽을 보고 있으므로 오른쪽 이동 시 반전
     this.rig.setFlipX(this.direction === 'right')
     this.rig.update(delta, moving)
+    this._syncDistanceFade()
   }
 
   _syncAttachments() {
     const x = this.sprite.x
     const y = this.sprite.y
     this.nameTag.setPosition(x, y - 38)
+    this.guildTag.setPosition(x, y + 42)
     this.bubbleText.setPosition(x, y - 62)
   }
 
-  setNickname(nickname) {
-    this.nameTag.setText(nickname)
+  _syncDistanceFade() {
+    const player = this.scene.player?.sprite
+    if (!player) return
+
+    const distance = Math.hypot(this.sprite.x - player.x, this.sprite.y - player.y)
+    const alpha = getDistanceAlpha(distance)
+    this.rig.container.setAlpha(alpha)
+    this.nameTag.setAlpha(alpha)
+    this.guildTag.setAlpha(alpha)
+    this.bubbleText.setAlpha(alpha)
+  }
+
+  setIdentity(nickname, guildName = '') {
+    this.nickname = nickname || this.nickname
+    this.guildName = guildName || ''
+    this.nameTag.setText(this.nickname)
+    this.guildTag.setText(this.guildName ? `[${this.guildName}]` : '').setVisible(!!this.guildName)
   }
 
   showChat(message) {
@@ -87,6 +116,7 @@ export default class OtherPlayer {
   destroy() {
     this.rig.destroy()
     this.nameTag.destroy()
+    this.guildTag.destroy()
     this.bubbleText.destroy()
   }
 }

@@ -6,6 +6,7 @@
       <RouterView :key="route.fullPath" />
       <!-- 로그인 중이면 어느 화면에서나 친구 패널 상시 표시 -->
       <FriendsPanel v-if="userStore.isLoggedIn && !isLoginPage" ref="friendsPanelRef" />
+      <GlobalChatPanel v-if="userStore.isLoggedIn && !isLoginPage" />
     </div>
   </div>
 </template>
@@ -15,10 +16,12 @@ import { computed, provide, ref, watch } from 'vue'
 import { RouterView, useRoute } from 'vue-router'
 import TitleBar from '@/components/TitleBar.vue'
 import FriendsPanel from '@/components/social/FriendsPanel.vue'
+import GlobalChatPanel from '@/components/social/GlobalChatPanel.vue'
 import { useUserStore } from '@/stores/userStore'
 import { useSocketStore } from '@/stores/socketStore'
 import { useFriendStore } from '@/stores/friendStore'
 import { useSettingsStore } from '@/stores/settingsStore'
+import { useChatStore } from '@/stores/chatStore'
 
 // Electron 데스크톱 앱이면 커스텀 타이틀바 렌더 (브라우저에선 없음)
 const isElectron = !!window.electronAPI?.isElectron
@@ -28,6 +31,7 @@ const userStore = useUserStore()
 const socketStore = useSocketStore()
 const friendStore = useFriendStore()
 const settingsStore = useSettingsStore()
+const chatStore = useChatStore()
 
 const isLoginPage = computed(() => route.name === 'Login')
 const friendsPanelRef = ref(null)
@@ -44,12 +48,14 @@ watch(
       friendStore.bindSocket(socketStore.client, {
         notifyFriendOnline: () => settingsStore.settings.notifyFriendOnline,
       })
+      chatStore.bindSocket(socketStore.client, () => userStore.user?.id)
       friendStore.fetchAll()
       settingsStore.load()
     } else {
       socketStore.disconnect()
       friendStore.reset()
       settingsStore.reset()
+      chatStore.reset()
     }
   },
   { immediate: true },

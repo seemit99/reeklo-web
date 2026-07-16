@@ -40,12 +40,18 @@ export default class GameScene extends Phaser.Scene {
 
   preload() {
     CharacterRig.preload(this)
+    MapManager.preload(this)
   }
 
   // 씬 시작 전/후 언제 호출돼도 동작 (PhaserCanvas가 ready 시점에 주입)
   setNickname(nickname) {
     this.pendingNickname = nickname
-    this.player?.nameTag.setText(nickname)
+    this.player?.setIdentity(nickname, this.pendingGuildName)
+  }
+
+  setGuildName(guildName) {
+    this.pendingGuildName = guildName || ''
+    this.player?.setIdentity(this.pendingNickname, this.pendingGuildName)
   }
 
   create(data) {
@@ -57,7 +63,7 @@ export default class GameScene extends Phaser.Scene {
     this.worldHeight = worldHeight
 
     const spawn = this.mapManager.getSpawnPoint()
-    this.player = new Player(this, spawn.x, spawn.y, nickname)
+    this.player = new Player(this, spawn.x, spawn.y, nickname, this.pendingGuildName)
     if (this.pendingRigPivots) this.player.rig.setPivots(this.pendingRigPivots)
     if (this.pendingParts) this.player.setParts(this.pendingParts)
     if (this.pendingLayerOrder) this.player.rig.setLayerOrder(this.pendingLayerOrder)
@@ -89,8 +95,11 @@ export default class GameScene extends Phaser.Scene {
     this.input.on('pointerdown', (p, objsUnder) => {
       const t = p.event?.target
       this._holdMove = !t || t === this.game.canvas
-      // 꾸미기 모드: 가구가 아닌 빈 곳을 누르면 선택 해제
-      if (this.decorEditMode && !(objsUnder && objsUnder.length)) this._selectDecor(null)
+      // 꾸미기 모드: 기존 가구는 클릭만 해도 선택하고, 빈 곳을 누르면 선택 해제한다.
+      if (this.decorEditMode) {
+        const decor = objsUnder?.find((obj) => obj.decorData)
+        this._selectDecor(decor?.decorData.id ?? null)
+      }
     })
     this.input.on('pointerup', () => { this._holdMove = false; this._moveSuppressed = false })
     this.input.on('gameout', () => { this._holdMove = false })
@@ -98,6 +107,14 @@ export default class GameScene extends Phaser.Scene {
 
     this.proximityDetector.onEnter = (userId) => this.onProximityEnter?.(userId)
     this.proximityDetector.onLeave = (userId) => this.onProximityLeave?.(userId)
+
+    // 선택한 가구를 키보드 Delete/Backspace로도 제거한다.
+    this.input.keyboard.on('keydown-DELETE', () => {
+      if (this.decorEditMode) this.removeSelectedDecoration()
+    })
+    this.input.keyboard.on('keydown-BACKSPACE', () => {
+      if (this.decorEditMode) this.removeSelectedDecoration()
+    })
   }
 
   update(time, delta) {
@@ -184,23 +201,29 @@ export default class GameScene extends Phaser.Scene {
 
   // 다른 유저 위치 업데이트 (Vue → Scene)
   // x/y가 null이면 아직 움직이지 않은 유저 → 스폰 지점에 생성
-  updateOtherPlayer(userId, x, y, direction, nickname, parts, layerOrder = null, rigPivots = null) {
+  updateOtherPlayer(userId, x, y, direction, nickname, parts, layerOrder = null, rigPivots = null, guildName = null) {
     if (!this.otherPlayers.has(userId)) {
       if (x == null || y == null) {
         const spawn = this.mapManager.getSpawnPoint()
-        x = spawn.x
-        y = spawn.y
+        // 입장 직후 아직 위치 패킷이 없는 유저들이 내 캐릭터와 정확히 겹치지 않도록
+        // userId 기반의 안정적인 오프셋을 적용한다. 실제 이동 패킷이 오면 즉시 정확한 좌표로 보정된다.
+        const seed = [...String(userId)].reduce((sum, ch) => sum + ch.charCodeAt(0), 0)
+        const angle = (seed % 12) * (Math.PI * 2 / 12)
+        const radius = 58 + (seed % 3) * 14
+        x = spawn.x + Math.cos(angle) * radius
+        y = spawn.y + Math.sin(angle) * radius
       }
-      const other = new OtherPlayer(this, x, y, userId, nickname || userId)
+      const other = new OtherPlayer(this, x, y, userId, nickname || userId, guildName || '')
       this.otherPlayers.set(userId, other)
       other.rig.updateLOD(this.userZoom * DPR)
       other.nameTag.setVisible(this.showNicknames)
+      other.guildTag.setVisible(this.showNicknames && !!other.guildName)
       // 우클릭 → 컨텍스트 메뉴 (화면 좌표 전달)
       other.rig.makeInteractive((pointer) => {
         this._moveSuppressed = true   // 우클릭으로 속성창 열 땐 그쪽으로 걷지 않게
         this.onPlayerContext?.({
           userId,
-          nickname: other.nameTag.text,
+          nickname: other.nickname,
           x: pointer.event?.clientX ?? 0,
           y: pointer.event?.clientY ?? 0,
         })
@@ -216,8 +239,8 @@ export default class GameScene extends Phaser.Scene {
         other.moveTo(x, y, direction)
       }
       // 뒤늦게 닉네임/파츠를 알게 된 경우 반영 (userId 폴백 → 실제 닉네임)
-      if (nickname && other.nameTag.text !== nickname) {
-        other.setNickname(nickname)
+      if (nickname && (other.nickname !== nickname || (guildName != null && other.guildName !== guildName))) {
+        other.setIdentity(nickname, guildName == null ? other.guildName : guildName)
       }
       if (parts?.length > 0 && !other.hasCustomParts) {
         other.setParts(parts)
@@ -373,7 +396,11 @@ export default class GameScene extends Phaser.Scene {
   setNicknamesVisible(visible) {
     this.showNicknames = visible
     this.player?.nameTag.setVisible(visible)
-    for (const other of this.otherPlayers.values()) other.nameTag.setVisible(visible)
+    if (this.player?.guildTag) this.player.guildTag.setVisible(visible && !!this.player.guildName)
+    for (const other of this.otherPlayers.values()) {
+      other.nameTag.setVisible(visible)
+      other.guildTag?.setVisible(visible && !!other.guildName)
+    }
   }
 
   // 채팅 말풍선 표시 (Vue → Scene)
