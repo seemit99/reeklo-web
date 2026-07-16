@@ -2,6 +2,7 @@ import CharacterRig from './CharacterRig'
 import { TEXT_RESOLUTION } from './display'
 import { showEmoteAbove } from './emote'
 import { getPerspectiveScale } from './perspective'
+import { getDistanceAlpha } from './distanceFade'
 
 export default class OtherPlayer {
   constructor(scene, x, y, userId, nickname = '???', guildName = '') {
@@ -73,6 +74,7 @@ export default class OtherPlayer {
     this.rig.update(delta, moving)
     // 상대가 멈춰 있어도 내가 이동하면 화면상 원근 배율은 계속 달라져야 한다.
     this._syncAttachments()
+    this._syncDistanceFade()
   }
 
   _syncAttachments() {
@@ -85,6 +87,18 @@ export default class OtherPlayer {
     this.nameTag.setPosition(x, y - 38 * perspective)
     this.guildTag.setPosition(x, y + 42 * perspective)
     this.bubbleText.setPosition(x, y - 62 * perspective)
+  }
+
+  _syncDistanceFade() {
+    const player = this.scene.player?.sprite
+    if (!player) return
+
+    const distance = Math.hypot(this.sprite.x - player.x, this.sprite.y - player.y)
+    const alpha = getDistanceAlpha(distance)
+    this.rig.container.setAlpha(alpha)
+    this.nameTag.setAlpha(alpha)
+    this.guildTag.setAlpha(alpha)
+    this.bubbleText.setAlpha(alpha)
   }
 
   setIdentity(nickname, guildName = '') {
