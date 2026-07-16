@@ -5,6 +5,7 @@
       ref="phaserRef"
       :plaza-id="plazaId"
       :nickname="userStore.user?.nickname"
+      :guild-name="myGuildName"
       @position-update="onPositionUpdate"
       @proximity-enter="onProximityEnter"
       @proximity-leave="onProximityLeave"
@@ -80,12 +81,13 @@
     </div>
 
     <!-- 이모트 바 -->
-    <div class="emote-bar">
+    <button class="emote-toggle" :class="{ active: emotesOpen }" @click="emotesOpen = !emotesOpen">🙂</button>
+    <div class="emote-bar" :class="{ 'mobile-open': emotesOpen }">
       <button
         v-for="e in EMOTES"
         :key="e.key"
         :title="e.label"
-        @click="sendEmote(e.key)"
+        @click="sendEmote(e.key); emotesOpen = false"
       >{{ e.emoji }}</button>
     </div>
 
@@ -113,7 +115,7 @@
           <button @click="phaserRef.scaleSelectedDecoration(0.15)">크게 ＋</button>
           <button @click="phaserRef.scaleSelectedDecoration(-0.15)">작게 －</button>
           <button @click="phaserRef.flipSelectedDecoration()">⇄ 반전</button>
-          <button class="danger" @click="phaserRef.removeSelectedDecoration()">🗑 삭제</button>
+          <button class="danger" @click="removeDecor">🗑 삭제</button>
         </template>
         <span v-else class="hint">가구를 골라 배치하고, 드래그로 옮기세요</span>
         <span class="spacer" />
@@ -144,9 +146,6 @@
       <p class="zoom-hint">광장에서 마우스 휠로도 조절돼요</p>
       <button class="zoom-reset" @click="goSettings">⚙️ 전체 설정 열기</button>
     </div>
-
-    <!-- 채팅 패널 -->
-    <ChatPanel ref="chatRef" @send="onChatSend" />
 
     <!-- 방 목록 패널 -->
     <transition name="slide">
@@ -208,7 +207,6 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import PhaserCanvas from '@/components/plaza/PhaserCanvas.vue'
-import ChatPanel    from '@/components/plaza/ChatPanel.vue'
 import { useUserStore }       from '@/stores/userStore'
 import { useRoomStore }       from '@/stores/roomStore'
 import { useSocketStore }     from '@/stores/socketStore'
@@ -232,7 +230,8 @@ const characterStore  = useCharacterStore()
 
 const plazaId  = route.params.id
 const phaserRef = ref(null)
-const chatRef   = ref(null)
+const myGuildName = ref('')
+const emotesOpen = ref(false)
 
 const onlineUsers = ref(new Map())  // userId → nickname
 const userParts   = ref(new Map())  // userId → parts[]
@@ -395,6 +394,10 @@ function addDecor(key) {
 function onDecorSelect(id) {
   decorSelected.value = !!id
 }
+function removeDecor() {
+  phaserRef.value?.removeSelectedDecoration()
+  decorSelected.value = false
+}
 async function saveDecor() {
   try {
     const decorations = phaserRef.value?.getDecorations() ?? []
@@ -443,6 +446,14 @@ let rosterSub   = null
 let emoteSub    = null
 let offReconnect = null
 
+function onSocialChatBubble(data) {
+  if (String(data?.plazaId ?? '') !== String(plazaId)) return
+  const userId = String(data.userId)
+  if (friendStore.blockedIds.has(userId)) return
+  const target = userId === String(userStore.user?.id) ? '__me__' : userId
+  if (!settingsStore.settings.hideChatBubbles) phaserRef.value?.showChatBubble(target, data.message)
+}
+
 // 재연결 시: 죽은 구독 정리 → 다른 플레이어 제거 → 재구독 + 재입장
 async function recoverConnection() {
   ;[positionSub, chatSub, userJoinSub, userLeftSub, rosterSub, emoteSub].forEach((s) => {
@@ -469,6 +480,7 @@ onMounted(async () => {
     await userStore.fetchMe().catch(() => {})
   }
   await roomStore.fetchPlaza(plazaId)
+  myGuildName.value = (await api.get('/api/guilds/me').catch(() => null))?.data?.data?.name ?? ''
   // 캐릭터 preset + 파츠 사전 로드
   await Promise.all([
     characterStore.fetchParts(),
@@ -476,6 +488,7 @@ onMounted(async () => {
   ]).catch(() => {})
   // 소켓은 App.vue가 전역으로 관리 — 여기선 연결 보장만 (새로 connect하면 친구/귓속말 리스너가 끊김)
   socketStore.ensureConnected()
+  socketStore.client?.on('social:chat', onSocialChatBubble)
   offReconnect = socketStore.onReconnect(recoverConnection)
   document.addEventListener('visibilitychange', onVisibilityChange)
   document.addEventListener('click', closeCtx)
@@ -494,6 +507,7 @@ onMounted(async () => {
 onUnmounted(() => {
   document.removeEventListener('visibilitychange', onVisibilityChange)
   document.removeEventListener('click', closeCtx)
+  socketStore.client?.off('social:chat', onSocialChatBubble)
   offReconnect?.()
   // 퇴장 알림 전송 (WebSocket이 인원수 관리)
   if (socketStore.connected) {
@@ -531,7 +545,7 @@ function subscribeAll() {
         phaserRef.value?.updateOtherPlayer(
           m.userId, m.position?.x ?? null, m.position?.y ?? null,
           m.position?.direction || 'down', m.nickname, m.parts, m.layerOrder,
-          userRigs.value.get(m.userId)
+          userRigs.value.get(m.userId), m.guildName
         )
       })
     }
@@ -563,7 +577,6 @@ function subscribeAll() {
       // 차단한 유저의 채팅 무시
       if (friendStore.blockedIds.has(String(userId))) return
       const nickname = onlineUsers.value.get(userId) || userId
-      chatRef.value?.addMessage(nickname, message, false)
       if (!settingsStore.settings.hideChatBubbles) phaserRef.value?.showChatBubble(userId, message)
     }
   )
@@ -572,7 +585,7 @@ function subscribeAll() {
   userJoinSub = socketStore.subscribe(
     `/topic/plaza/${id}/users`,
     (msg) => {
-      const { type, userId, nickname, parts, layerOrder, rigPivots } = JSON.parse(msg.body)
+      const { type, userId, nickname, guildName, parts, layerOrder, rigPivots } = JSON.parse(msg.body)
       if (userId === String(userStore.user?.id)) return  // 내 입장/퇴장 브로드캐스트는 무시
       if (type === 'joined') {
         onlineUsers.value.set(userId, nickname)
@@ -585,7 +598,7 @@ function subscribeAll() {
         const rig = parseRigPivots(rigPivots)
         if (Object.keys(rig).length > 0) userRigs.value.set(userId, rig)
         // 움직이기 전에도 보이도록 스폰 지점에 바로 생성
-        phaserRef.value?.updateOtherPlayer(userId, null, null, 'down', nickname, parts, layerOrder, userRigs.value.get(userId))
+        phaserRef.value?.updateOtherPlayer(userId, null, null, 'down', nickname, parts, layerOrder, userRigs.value.get(userId), guildName)
       } else if (type === 'left') {
         onlineUsers.value.delete(userId)
         userParts.value.delete(userId)
@@ -660,14 +673,6 @@ function onPositionUpdate({ x, y, direction }) {
 }
 
 // 채팅 전송
-function onChatSend(message) {
-  const myNickname = userStore.user?.nickname
-  socketStore.publish(`/app/plaza/${plazaId}/chat`, { message, type: 'global' })
-  // 로컬에도 바로 표시
-  chatRef.value?.addMessage(myNickname, message, true)
-  if (!settingsStore.settings.hideChatBubbles) phaserRef.value?.showChatBubble('__me__', message)
-}
-
 // Phase 3: WebRTC 근접 음성 연결
 function onProximityEnter(userId) {
   webrtcService.connect(userId)
@@ -809,6 +814,7 @@ async function goLobby() {
   transition: transform 0.1s, background 0.1s;
 }
 .emote-bar button:hover { background: #0f3460; transform: scale(1.2); }
+.emote-toggle { display: none; }
 
 /* 프로필 카드 */
 .profile-card {
@@ -1107,4 +1113,79 @@ async function goLobby() {
   .modal { width: calc(100vw - 32px); }
   .modal input, .modal select { font-size: 16px; } /* iOS 포커스 시 자동 확대 방지 */
 }
+
+@media (max-width: 600px) {
+  .emote-toggle {
+    display: block;
+    position: absolute;
+    left: 50%;
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    width: 50px;
+    height: 50px;
+    border: 1px solid #7c3aed88;
+    border-radius: 50%;
+    background: #24164a;
+    color: #fff;
+    font-size: 23px;
+    z-index: 230;
+  }
+  .emote-toggle.active { background: #7c3aed; }
+  .emote-bar {
+    display: none;
+    position: absolute;
+    left: 50%;
+    bottom: calc(72px + env(safe-area-inset-bottom));
+    width: min(280px, calc(100vw - 24px));
+    transform: translateX(-50%);
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    padding: 10px;
+    z-index: 235;
+  }
+  .emote-bar.mobile-open { display: grid; }
+  .emote-bar button { min-height: 48px; font-size: 24px; background: #0f3460; }
+}
+
+/* Bright map 위에서 사용하는 neutral glass UI */
+.plaza {
+  --glass-bg: rgba(15, 23, 32, .62);
+  --glass-bg-strong: rgba(15, 23, 32, .78);
+  --glass-item: rgba(255,255,255,.08);
+  --glass-border: rgba(255,255,255,.2);
+  --glass-accent: #38bdf8;
+  --glass-accent-soft: #7dd3fc;
+  background: #dce8eb;
+}
+.hud, .ctx-menu, .emote-bar, .profile-card, .decor-toolbar,
+.settings-panel, .room-panel, .room-toggle-btn, .modal {
+  background: var(--glass-bg);
+  border-color: var(--glass-border);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 18px 48px rgba(3,10,18,.28);
+  backdrop-filter: blur(18px) saturate(135%);
+  -webkit-backdrop-filter: blur(18px) saturate(135%);
+}
+.hud { border-bottom: 1px solid var(--glass-border); }
+.ctx-title, .room-panel-header { border-color: rgba(255,255,255,.14); }
+.ctx-title, .user-count, .profile-game, .zoom-value, .room-toggle-btn { color: var(--glass-accent-soft); }
+.hud button, .decor-btn, .profile-actions button, .decor-controls button.save,
+.create-btn, .modal-actions button.primary, .emote-toggle.active {
+  background: rgba(14,165,233,.88);
+  border-color: var(--glass-accent);
+}
+.hud button:hover, .profile-actions button:hover { background: #0284c7; }
+.ctx-menu button:hover, .emote-bar button:hover, .profile-bio,
+.report-modal select, .report-modal textarea, .decor-palette button,
+.decor-controls button, .zoom-step, .zoom-reset, .room-card,
+.modal input, .modal select, .emote-bar button, .emote-toggle {
+  background: var(--glass-item);
+  border-color: rgba(255,255,255,.14);
+}
+.decor-palette button:hover, .zoom-step:hover, .zoom-reset:hover, .room-card:hover {
+  border-color: var(--glass-accent-soft);
+}
+.zoom-row input[type='range'] { accent-color: var(--glass-accent); }
+.profile-avatar { background: linear-gradient(135deg, #0ea5e9, #67e8f9); }
+.modal-overlay { background: rgba(3,10,18,.42); backdrop-filter: blur(5px); }
+.emote-toggle { border-color: var(--glass-border); }
 </style>

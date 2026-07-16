@@ -1,60 +1,35 @@
 export default class MapManager {
+  static BACKGROUND_KEY = 'plaza-background-v1'
+
+  static preload(scene) {
+    scene.load.image(MapManager.BACKGROUND_KEY, '/maps/plaza-background-v1.jpg')
+  }
+
   constructor(scene) {
     this.scene = scene
     this.tileSize = 48
-    this.mapWidth = 40   // 타일 수
+    this.mapWidth = 40
     this.mapHeight = 30
   }
 
   create() {
-    const { tileSize, mapWidth, mapHeight } = this
+    const worldWidth = this.mapWidth * this.tileSize
+    const worldHeight = this.mapHeight * this.tileSize
 
-    // 바닥 타일 그리기 (짝수/홀수 체크무늬)
-    const graphics = this.scene.add.graphics()
+    // 플레이어와 가구 아래에 광장 전용 배경을 깐다.
+    this.scene.add.image(0, 0, MapManager.BACKGROUND_KEY)
+      .setOrigin(0)
+      .setDisplaySize(worldWidth, worldHeight)
+      .setDepth(-100)
 
-    for (let row = 0; row < mapHeight; row++) {
-      for (let col = 0; col < mapWidth; col++) {
-        const x = col * tileSize
-        const y = row * tileSize
-        const isEven = (row + col) % 2 === 0
-        graphics.fillStyle(isEven ? 0x2a2a4a : 0x252445, 1)
-        graphics.fillRect(x, y, tileSize, tileSize)
-      }
-    }
+    // 카메라 끝에서 맵 밖이 비쳐 보이지 않도록 경계를 표시한다.
+    const boundary = this.scene.add.graphics().setDepth(-99)
+    boundary.lineStyle(3, 0x38bdf8, 0.65)
+    boundary.strokeRect(0, 0, worldWidth, worldHeight)
 
-    // 테두리 벽
-    graphics.lineStyle(3, 0x7c3aed, 1)
-    graphics.strokeRect(0, 0, mapWidth * tileSize, mapHeight * tileSize)
+    this.scene.physics.world.setBounds(0, 0, worldWidth, worldHeight)
 
-    // 구역 구분선 (광장 영역)
-    graphics.lineStyle(1, 0x4a4a6a, 0.5)
-    for (let col = 1; col < mapWidth; col++) {
-      graphics.lineBetween(col * tileSize, 0, col * tileSize, mapHeight * tileSize)
-    }
-    for (let row = 1; row < mapHeight; row++) {
-      graphics.lineBetween(0, row * tileSize, mapWidth * tileSize, row * tileSize)
-    }
-
-    // 중앙 광장 표시
-    const centerX = (mapWidth * tileSize) / 2
-    const centerY = (mapHeight * tileSize) / 2
-    graphics.fillStyle(0x3a1a6e, 0.4)
-    graphics.fillCircle(centerX, centerY, 150)
-
-    // 중앙 텍스트
-    this.scene.add.text(centerX, centerY, '광장', {
-      fontSize: '20px',
-      color: '#9d7aef',
-      alpha: 0.6
-    }).setOrigin(0.5)
-
-    // 월드 경계 설정
-    this.scene.physics.world.setBounds(0, 0, mapWidth * tileSize, mapHeight * tileSize)
-
-    return {
-      worldWidth: mapWidth * tileSize,
-      worldHeight: mapHeight * tileSize
-    }
+    return { worldWidth, worldHeight }
   }
 
   getSpawnPoint() {

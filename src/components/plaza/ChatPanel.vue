@@ -90,13 +90,15 @@ defineExpose({ addMessage })
   left: 20px;
   width: 300px;
   max-width: calc(100vw - 40px);
-  background: rgba(15, 15, 40, 0.85);
-  border: 1px solid #7c3aed44;
-  border-radius: 10px;
+  background: rgba(15, 23, 32, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 16px;
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  backdrop-filter: blur(6px);
+  backdrop-filter: blur(18px) saturate(135%);
+  -webkit-backdrop-filter: blur(18px) saturate(135%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 16px 40px rgba(3,10,18,.24);
 }
 
 /* 모바일: 화면 하단 안전영역 위에 더 낮은 로그 높이로 */
@@ -120,14 +122,14 @@ defineExpose({ addMessage })
   gap: 4px;
 }
 .chat-log::-webkit-scrollbar { width: 4px; }
-.chat-log::-webkit-scrollbar-thumb { background: #7c3aed66; border-radius: 2px; }
+.chat-log::-webkit-scrollbar-thumb { background: rgba(125, 211, 252, .45); border-radius: 2px; }
 
 .chat-msg {
   font-size: 13px;
   line-height: 1.4;
   color: #ccc;
 }
-.chat-msg.mine .chat-nick { color: #a78bfa; }
+.chat-msg.mine .chat-nick { color: #7dd3fc; }
 .chat-msg .chat-nick {
   color: #e67e22;
   font-weight: bold;
@@ -137,7 +139,7 @@ defineExpose({ addMessage })
 
 .chat-input {
   display: flex;
-  border-top: 1px solid #7c3aed33;
+  border-top: 1px solid rgba(255,255,255,.14);
 }
 .chat-input input {
   flex: 1;
@@ -150,11 +152,11 @@ defineExpose({ addMessage })
 }
 .chat-input button {
   padding: 8px 14px;
-  background: #7c3aed;
+  background: rgba(14, 165, 233, .88);
   border: none;
   color: #fff;
   font-size: 13px;
   cursor: pointer;
 }
-.chat-input button:hover { background: #6d28d9; }
+.chat-input button:hover { background: #0284c7; }
 </style>

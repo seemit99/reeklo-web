@@ -51,6 +51,12 @@ export const useSocketStore = defineStore('socket', () => {
       console.warn('WebSocket 연결 실패:', e.message)
     })
 
+    socket.on('session:replaced', (d) => {
+      localStorage.removeItem('token')
+      alert(d?.message ?? '다른 기기에서 로그인되어 로그아웃되었습니다.')
+      window.location.href = '/#/login'
+    })
+
     client.value = socket
   }
 

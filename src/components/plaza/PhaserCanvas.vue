@@ -3,13 +3,14 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, onMounted, onUnmounted, watch } from 'vue'
 import Phaser from 'phaser'
 import GameScene from '@/game/GameScene'
 import { DPR } from '@/game/display'
 
 const props = defineProps({
   nickname: { type: String, default: '나' },
+  guildName: { type: String, default: '' },
   plazaId:  { type: [String, Number], required: true }
 })
 
@@ -30,7 +31,7 @@ onMounted(() => {
     height: container.value.clientHeight * DPR,
     zoom: 1 / DPR,
     parent: container.value,
-    backgroundColor: '#1a1a2e',
+    backgroundColor: '#0b1118',
     render: { antialias: true },
     physics: {
       default: 'arcade',
@@ -44,6 +45,7 @@ onMounted(() => {
   game.events.once('ready', () => {
     scene = game.scene.getScene('GameScene')
     scene.setNickname(props.nickname)
+    scene.setGuildName(props.guildName)
 
     scene.onPositionUpdate  = (pos) => emit('positionUpdate', pos)
     scene.onProximityEnter  = (uid) => emit('proximityEnter', uid)
@@ -63,6 +65,8 @@ onUnmounted(() => {
   game?.destroy(true)
 })
 
+watch(() => props.guildName, (value) => scene?.setGuildName(value), { immediate: true })
+
 function onResize() {
   if (game && container.value) {
     game.scale.resize(container.value.clientWidth * DPR, container.value.clientHeight * DPR)
@@ -72,8 +76,8 @@ function onResize() {
 defineExpose({
   applyMyCharacterParts: (parts, layerOrder = null, rigPivots = null) =>
     scene?.applyCharacterParts(parts, layerOrder, rigPivots),
-  updateOtherPlayer: (userId, x, y, direction, nickname, parts, layerOrder = null, rigPivots = null) =>
-    scene?.updateOtherPlayer(userId, x, y, direction, nickname, parts, layerOrder, rigPivots),
+  updateOtherPlayer: (userId, x, y, direction, nickname, parts, layerOrder = null, rigPivots = null, guildName = null) =>
+    scene?.updateOtherPlayer(userId, x, y, direction, nickname, parts, layerOrder, rigPivots, guildName),
   setOtherPlayerParts: (userId, parts) =>
     scene?.setOtherPlayerParts(userId, parts),
   removeOtherPlayer: (userId) =>

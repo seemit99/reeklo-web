@@ -13,7 +13,7 @@
       <!-- 로고 -->
       <div class="logo-wrap">
         <span class="logo-icon">⚡</span>
-        <h1 class="logo-text">GamerSpace</h1>
+        <h1 class="logo-text">Reeklo</h1>
       </div>
       <p class="subtitle">게이머들의 2D 소통 공간</p>
 

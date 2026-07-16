@@ -1,6 +1,6 @@
 <template>
   <!-- 플로팅 버튼 (어느 화면에서나 상시 표시) -->
-  <button class="friends-fab" @click="open = !open" title="친구">
+  <button class="friends-fab" :class="{ 'is-open': open }" @click="open = !open" title="친구">
     👥
     <span v-if="friendStore.totalUnread > 0" class="badge">{{ friendStore.totalUnread }}</span>
   </button>
@@ -466,8 +466,39 @@ defineExpose({
 .panel-slide-enter-from, .panel-slide-leave-to { transform: translateY(12px); opacity: 0; }
 
 @media (max-width: 600px) {
-  .friends-panel { width: calc(100vw - 32px); right: 16px; height: 60vh; }
-  .friends-fab { bottom: 16px; right: 16px; }
-  .toasts { right: 16px; bottom: 80px; }
+  .friends-panel { inset:max(56px, env(safe-area-inset-top)) 8px calc(72px + env(safe-area-inset-bottom)) 8px; width:auto; height:auto; border-radius:16px; z-index:280; }
+  .friends-fab { bottom:calc(10px + env(safe-area-inset-bottom)); right:12px; width:50px; height:50px; z-index:290; }
+  .friends-fab.is-open { background:#ef4444; }
+  .toasts { left:12px; right:12px; bottom:calc(74px + env(safe-area-inset-bottom)); align-items:stretch; }
+  .toast { max-width:none; }
 }
+
+/* Neutral glass theme */
+.friends-fab {
+  background: rgba(14, 165, 233, .88);
+  border: 1px solid rgba(255,255,255,.34);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.2), 0 12px 30px rgba(3,10,18,.28);
+  backdrop-filter: blur(14px);
+}
+.friends-fab:hover { background: #0284c7; }
+.friends-panel, .toast, .invite-card {
+  background: rgba(15, 23, 32, .68);
+  border-color: rgba(255,255,255,.2);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 18px 48px rgba(3,10,18,.3);
+  backdrop-filter: blur(20px) saturate(135%);
+  -webkit-backdrop-filter: blur(20px) saturate(135%);
+}
+.panel-header, .tabs, .whisper-input { border-color: rgba(255,255,255,.14); }
+.tabs button.active, .add-message { color: #7dd3fc; }
+.tabs button.active { border-bottom-color: #38bdf8; }
+.add-row input, .row, .whisper-msg, .whisper-input input, .invite-actions button {
+  background: rgba(255,255,255,.08);
+  border-color: rgba(255,255,255,.14);
+}
+.add-row button, .whisper-input button, .invite-actions button.ok, .whisper-msg.mine {
+  background: rgba(14,165,233,.88);
+  border-color: #38bdf8;
+}
+.mini { background: rgba(255,255,255,.07); border-color: rgba(255,255,255,.16); }
+.mini:hover { border-color: #7dd3fc; }
 </style>
