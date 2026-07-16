@@ -446,6 +446,14 @@ let rosterSub   = null
 let emoteSub    = null
 let offReconnect = null
 
+function onSocialChatBubble(data) {
+  if (String(data?.plazaId ?? '') !== String(plazaId)) return
+  const userId = String(data.userId)
+  if (friendStore.blockedIds.has(userId)) return
+  const target = userId === String(userStore.user?.id) ? '__me__' : userId
+  if (!settingsStore.settings.hideChatBubbles) phaserRef.value?.showChatBubble(target, data.message)
+}
+
 // 재연결 시: 죽은 구독 정리 → 다른 플레이어 제거 → 재구독 + 재입장
 async function recoverConnection() {
   ;[positionSub, chatSub, userJoinSub, userLeftSub, rosterSub, emoteSub].forEach((s) => {
@@ -480,6 +488,7 @@ onMounted(async () => {
   ]).catch(() => {})
   // 소켓은 App.vue가 전역으로 관리 — 여기선 연결 보장만 (새로 connect하면 친구/귓속말 리스너가 끊김)
   socketStore.ensureConnected()
+  socketStore.client?.on('social:chat', onSocialChatBubble)
   offReconnect = socketStore.onReconnect(recoverConnection)
   document.addEventListener('visibilitychange', onVisibilityChange)
   document.addEventListener('click', closeCtx)
@@ -498,6 +507,7 @@ onMounted(async () => {
 onUnmounted(() => {
   document.removeEventListener('visibilitychange', onVisibilityChange)
   document.removeEventListener('click', closeCtx)
+  socketStore.client?.off('social:chat', onSocialChatBubble)
   offReconnect?.()
   // 퇴장 알림 전송 (WebSocket이 인원수 관리)
   if (socketStore.connected) {
