@@ -40,6 +40,7 @@ export default class GameScene extends Phaser.Scene {
 
   preload() {
     CharacterRig.preload(this)
+    MapManager.preload(this)
   }
 
   // 씬 시작 전/후 언제 호출돼도 동작 (PhaserCanvas가 ready 시점에 주입)
