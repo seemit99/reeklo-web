@@ -30,7 +30,7 @@ onMounted(() => {
     height: container.value.clientHeight * DPR,
     zoom: 1 / DPR,
     parent: container.value,
-    backgroundColor: '#1a1a2e',
+    backgroundColor: 'transparent',
     render: { antialias: true },
     physics: {
       default: 'arcade',

@@ -2,9 +2,14 @@ name: CI → Opus Review → Deploy
 
 on:
   push:
-    branches: [develop, 'feature/**']
+    branches: [main, 'feature/**']
   pull_request:
-    branches: [develop]
+    branches: [main]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
 
 env:
   NODE_VERSION: '22'
@@ -31,12 +36,6 @@ jobs:
         run: npm run build
         env:
           VITE_API_BASE_URL: https://reeklo.com
-
-      - name: Upload build artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: dist
-          path: dist/
 
   # ========== 2. Opus 코드 리뷰 (PR만) ==========
   opus-review:
@@ -88,17 +87,27 @@ jobs:
               body: `## 🤖 Opus Code Review\n\n${{ steps.review.outputs.REVIEW }}`
             })
 
-  # ========== 3. GCP 배포 (develop 브랜치 push) ==========
+  # ========== 3. GCP 배포 (main 브랜치 push) ==========
   deploy:
-    if: github.ref == 'refs/heads/develop' && github.event_name == 'push'
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     needs: build
     runs-on: ubuntu-latest
     steps:
-      - name: Download artifact
-        uses: actions/download-artifact@v4
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
-          name: dist
-          path: dist/
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build for production
+        run: npm run build
+        env:
+          VITE_API_BASE_URL: https://reeklo.com
 
       - name: Deploy to GCP
         env:

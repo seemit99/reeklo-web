@@ -200,65 +200,65 @@ onMounted(load)
 </script>
 
 <style scoped>
-.guild-view { min-height: var(--app-vh, 100dvh); background: #1a1a2e; color: #fff; padding: 20px; }
+.guild-view { min-height: var(--app-vh, 100dvh); background: transparent; color: #fff; padding: 20px; }
 .header { display: flex; align-items: center; gap: 14px; max-width: 720px; margin: 0 auto 16px; }
-.header button { background: #16213e; border: 1px solid #444; border-radius: 8px; color: #ccc; padding: 7px 14px; cursor: pointer; }
+.header button { background: var(--glass-bg); border: 1px solid var(--glass-border-strong); border-radius: 8px; color: #ccc; padding: 7px 14px; cursor: pointer; }
 .header h2 { font-size: 1.2rem; }
-.message { max-width: 720px; margin: 0 auto 12px; color: #a78bfa; text-align: center; font-size: 0.88rem; }
+.message { max-width: 720px; margin: 0 auto 12px; color: var(--glass-text-bright); text-align: center; font-size: 0.88rem; }
 .my-guild, .browse { max-width: 720px; margin: 0 auto; }
 .section-label { color: #888; font-size: 0.82rem; margin: 16px 0 8px; }
 
-.guild-banner { display: flex; gap: 14px; align-items: center; background: linear-gradient(135deg, #2a1a4e, #16213e); border: 1px solid #7c3aed; border-radius: 14px; padding: 18px; }
-.tag { color: #a78bfa; font-weight: bold; font-size: 1.1rem; }
+.guild-banner { display: flex; gap: 14px; align-items: center; background: linear-gradient(135deg, var(--glass-bg), var(--glass-bg)); border: 1px solid var(--glass-action); border-radius: 14px; padding: 18px; }
+.tag { color: var(--glass-text-bright); font-weight: bold; font-size: 1.1rem; }
 .banner-info h3 { font-size: 1.2rem; }
 .banner-info .desc { color: #bbb; font-size: 0.85rem; margin: 4px 0; }
 .banner-info .sub { color: #888; font-size: 0.8rem; }
 
 .member-list { display: flex; flex-direction: column; gap: 6px; }
-.member-row { display: flex; align-items: center; gap: 8px; background: #16213e; border-radius: 8px; padding: 9px 12px; }
+.member-row { display: flex; align-items: center; gap: 8px; background: var(--glass-bg); border-radius: 8px; padding: 9px 12px; }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: #555; flex-shrink: 0; }
 .dot.on { background: #22c55e; }
-.role-badge { font-size: 0.7rem; padding: 2px 7px; border-radius: 6px; background: #333; color: #aaa; }
-.role-badge.master { background: #7c3aed; color: #fff; }
-.role-badge.officer { background: #0f3460; color: #a78bfa; }
+.role-badge { font-size: 0.7rem; padding: 2px 7px; border-radius: 6px; background: var(--glass-border); color: #aaa; }
+.role-badge.master { background: var(--glass-action); color: #fff; }
+.role-badge.officer { background: var(--glass-bg-strong); color: var(--glass-text-bright); }
 .m-name { flex: 1; font-size: 0.9rem; }
 .m-actions { display: flex; gap: 4px; }
-.mini { background: #0f3460; border: 1px solid #444; border-radius: 6px; color: #ccc; padding: 4px 8px; cursor: pointer; font-size: 0.72rem; }
-.mini:hover { border-color: #7c3aed; }
+.mini { background: var(--glass-bg-strong); border: 1px solid var(--glass-border-strong); border-radius: 6px; color: #ccc; padding: 4px 8px; cursor: pointer; font-size: 0.72rem; }
+.mini:hover { border-color: var(--glass-action); }
 .mini.danger { color: #f87171; }
-.guild-chat { background: #16213e; border: 1px solid #2a2a4a; border-radius: 10px; display: flex; flex-direction: column; height: 260px; }
+.guild-chat { background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: 10px; display: flex; flex-direction: column; height: 260px; }
 .chat-log { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 6px; }
 .chat-msg { display: flex; gap: 6px; font-size: 0.85rem; align-items: baseline; }
-.chat-msg.mine .chat-nick { color: #a78bfa; }
+.chat-msg.mine .chat-nick { color: var(--glass-text-bright); }
 .chat-nick { color: #ffcc88; font-weight: 600; flex-shrink: 0; }
 .chat-text { color: #ddd; word-break: break-word; }
-.chat-input { display: flex; gap: 6px; padding: 10px; border-top: 1px solid #2a2a4a; }
-.chat-input input { flex: 1; background: #0f3460; border: 1px solid #444; border-radius: 8px; color: #fff; padding: 8px 12px; outline: none; }
-.chat-input button { background: #7c3aed; border: none; border-radius: 8px; color: #fff; padding: 0 16px; cursor: pointer; }
+.chat-input { display: flex; gap: 6px; padding: 10px; border-top: 1px solid var(--glass-border); }
+.chat-input input { flex: 1; background: var(--glass-bg-strong); border: 1px solid var(--glass-border-strong); border-radius: 8px; color: #fff; padding: 8px 12px; outline: none; }
+.chat-input button { background: var(--glass-action); border: none; border-radius: 8px; color: #fff; padding: 0 16px; cursor: pointer; }
 
 .guild-footer { margin-top: 16px; text-align: center; }
 .leave { background: #3a1a1a; border: 1px solid #ef4444; border-radius: 8px; color: #f87171; padding: 9px 20px; cursor: pointer; }
 
 .browse-head { display: flex; justify-content: space-between; align-items: center; }
-.create-btn { background: #7c3aed; border: none; border-radius: 8px; color: #fff; padding: 8px 14px; cursor: pointer; font-size: 0.85rem; }
+.create-btn { background: var(--glass-action); border: none; border-radius: 8px; color: #fff; padding: 8px 14px; cursor: pointer; font-size: 0.85rem; }
 .filter { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0; }
-.filter button { background: #16213e; border: 1px solid #333; border-radius: 16px; color: #999; padding: 5px 12px; cursor: pointer; font-size: 0.8rem; }
-.filter button.active { background: #7c3aed; border-color: #7c3aed; color: #fff; }
+.filter button { background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: 16px; color: #999; padding: 5px 12px; cursor: pointer; font-size: 0.8rem; }
+.filter button.active { background: var(--glass-action); border-color: var(--glass-action); color: #fff; }
 .guild-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
-.guild-card { background: #16213e; border: 1px solid #2a2a4a; border-radius: 12px; padding: 14px; }
+.guild-card { background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: 12px; padding: 14px; }
 .card-top { display: flex; gap: 8px; align-items: baseline; margin-bottom: 6px; }
 .g-name { font-weight: 600; }
 .guild-card .desc { color: #aaa; font-size: 0.82rem; min-height: 32px; }
 .guild-card .sub { color: #888; font-size: 0.78rem; margin: 6px 0 10px; }
-.join { width: 100%; background: #7c3aed; border: none; border-radius: 8px; color: #fff; padding: 8px; cursor: pointer; }
-.join:hover:not(:disabled) { background: #6d28d9; }
+.join { width: 100%; background: var(--glass-action); border: none; border-radius: 8px; color: #fff; padding: 8px; cursor: pointer; }
+.join:hover:not(:disabled) { background: var(--glass-hover); }
 .empty { text-align: center; color: #555; margin-top: 40px; }
 
 .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center; z-index: 100; }
-.modal { background: #16213e; border: 1px solid #333; border-radius: 12px; padding: 24px; width: 340px; display: flex; flex-direction: column; gap: 10px; }
+.modal { background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: 12px; padding: 24px; width: 340px; display: flex; flex-direction: column; gap: 10px; }
 .modal h3 { margin-bottom: 4px; }
-.modal input, .modal textarea, .modal select { background: #0f3460; border: 1px solid #444; border-radius: 6px; padding: 9px 12px; color: #fff; outline: none; font-family: inherit; }
+.modal input, .modal textarea, .modal select { background: var(--glass-bg-strong); border: 1px solid var(--glass-border-strong); border-radius: 6px; padding: 9px 12px; color: #fff; outline: none; font-family: inherit; }
 .modal-actions { display: flex; gap: 8px; justify-content: flex-end; }
-.modal-actions button { padding: 8px 16px; border: none; border-radius: 6px; cursor: pointer; background: #333; color: #fff; }
-.modal-actions button.primary { background: #7c3aed; }
+.modal-actions button { padding: 8px 16px; border: none; border-radius: 6px; cursor: pointer; background: var(--glass-border); color: #fff; }
+.modal-actions button.primary { background: var(--glass-action); }
 </style>

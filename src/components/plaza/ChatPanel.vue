@@ -91,7 +91,7 @@ defineExpose({ addMessage })
   width: 300px;
   max-width: calc(100vw - 40px);
   background: rgba(15, 15, 40, 0.85);
-  border: 1px solid #7c3aed44;
+  border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 10px;
   overflow: hidden;
   display: flex;
@@ -120,14 +120,14 @@ defineExpose({ addMessage })
   gap: 4px;
 }
 .chat-log::-webkit-scrollbar { width: 4px; }
-.chat-log::-webkit-scrollbar-thumb { background: #7c3aed66; border-radius: 2px; }
+.chat-log::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.22); border-radius: 2px; }
 
 .chat-msg {
   font-size: 13px;
   line-height: 1.4;
   color: #ccc;
 }
-.chat-msg.mine .chat-nick { color: #a78bfa; }
+.chat-msg.mine .chat-nick { color: var(--glass-text-bright); }
 .chat-msg .chat-nick {
   color: #e67e22;
   font-weight: bold;
@@ -137,7 +137,7 @@ defineExpose({ addMessage })
 
 .chat-input {
   display: flex;
-  border-top: 1px solid #7c3aed33;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
 }
 .chat-input input {
   flex: 1;
@@ -150,11 +150,11 @@ defineExpose({ addMessage })
 }
 .chat-input button {
   padding: 8px 14px;
-  background: #7c3aed;
+  background: var(--glass-action);
   border: none;
   color: #fff;
   font-size: 13px;
   cursor: pointer;
 }
-.chat-input button:hover { background: #6d28d9; }
+.chat-input button:hover { background: var(--glass-hover); }
 </style>
