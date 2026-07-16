@@ -25,6 +25,7 @@
           placeholder="메시지 또는 /msg 닉네임 내용"
           @keydown.stop
           @keydown.esc.prevent="leaveChat"
+          @keydown.tab.prevent="cycleChannel"
         />
         <button>전송</button>
       </form>
@@ -64,6 +65,11 @@ function submit() {
 
 function leaveChat() {
   inputRef.value?.blur()
+}
+
+function cycleChannel() {
+  const channels = ['global', 'friends', 'guild']
+  channel.value = channels[(channels.indexOf(channel.value) + 1) % channels.length]
 }
 
 function enterChat(event) {

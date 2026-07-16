@@ -17,7 +17,8 @@ export default class Player {
     this.sprite.body.setCollideWorldBounds(true)
 
     // 캐릭터 리그 (맵 depth 0 위)
-    this.rig = new CharacterRig(scene, x, y).setDepth(5)
+    // 내 캐릭터는 다른 사용자와 겹쳐도 항상 화면 앞쪽에 보이도록 한다.
+    this.rig = new CharacterRig(scene, x, y).setDepth(15)
 
     // 닉네임 (파츠/리그보다 위)
     this.nickname = nickname
@@ -28,7 +29,7 @@ export default class Player {
       backgroundColor: '#00000088',
       padding: { x: 4, y: 2 },
       resolution: TEXT_RESOLUTION   // 카메라 줌으로 확대돼도 선명하게
-    }).setOrigin(0.5).setDepth(20)
+    }).setOrigin(0.5).setDepth(30)
 
     this.guildTag = scene.add.text(x, y + 42, this.guildName ? `[${this.guildName}]` : '', {
       fontSize: '11px',
@@ -36,7 +37,7 @@ export default class Player {
       backgroundColor: '#00000088',
       padding: { x: 4, y: 2 },
       resolution: TEXT_RESOLUTION
-    }).setOrigin(0.5).setDepth(20).setVisible(!!this.guildName)
+    }).setOrigin(0.5).setDepth(30).setVisible(!!this.guildName)
 
     // 채팅 말풍선 (숨김 상태, 항상 최상단)
     this.bubbleText = scene.add.text(x, y - 62, '', {
@@ -46,7 +47,7 @@ export default class Player {
       padding: { x: 8, y: 4 },
       wordWrap: { width: 160 },
       resolution: TEXT_RESOLUTION
-    }).setOrigin(0.5).setVisible(false).setDepth(21)
+    }).setOrigin(0.5).setVisible(false).setDepth(31)
 
     this.bubbleTimer = null
 
