@@ -20,6 +20,9 @@ export default class Player {
     // 내 캐릭터는 다른 사용자와 겹쳐도 항상 화면 앞쪽에 보이도록 한다.
     this.rig = new CharacterRig(scene, x, y).setDepth(15)
 
+    // 캐릭터가 바닥에 붙어 보이도록 발밑에만 은은한 그림자를 둔다.
+    this.shadow = scene.add.ellipse(x, y + 18, 38, 14, 0x000000, 0.25).setDepth(14)
+
     // 닉네임 (파츠/리그보다 위)
     this.nickname = nickname
     this.guildName = guildName || ''
@@ -67,8 +70,8 @@ export default class Player {
   syncVisuals() {
     const x = this.sprite.x
     const y = this.sprite.y
+    this.shadow.setPosition(x, y + 18)
     this.rig.setPosition(x, y)
-    this.rig.setPerspectiveScale(1)
     this.nameTag.setPosition(x, y - 38)
     this.guildTag.setPosition(x, y + 42)
     this.bubbleText.setPosition(x, y - 62)
@@ -153,6 +156,7 @@ export default class Player {
   destroy() {
     this.scene.events.off(Phaser.Scenes.Events.POST_UPDATE, this.syncVisuals, this)
     this.rig.destroy()
+    this.shadow.destroy()
     this.sprite.destroy()
     this.nameTag.destroy()
     this.guildTag.destroy()

@@ -47,7 +47,6 @@ export default class CharacterRig {
   constructor(scene, x, y, { scale = 0.12 } = {}) {
     this.scene = scene
     this.baseScale = scale
-    this.perspectiveScale = 1
     this.container = scene.add.container(x, y)
     this.images = {}
     this.basePos = {}
@@ -86,7 +85,7 @@ export default class CharacterRig {
       if (slot !== 'accessory') this.slotKey[slot] = 'base_' + slot
       this.container.add(img)
     }
-    this._applyContainerScale()
+    this.container.setScale(scale)
   }
 
   /**
@@ -120,7 +119,7 @@ export default class CharacterRig {
    */
   updateLOD(camZoom) {
     if (camZoom != null) this._camZoom = camZoom
-    const eff = this.baseScale * this.perspectiveScale * this._camZoom
+    const eff = this.baseScale * this._camZoom
     if (!(eff > 0)) return
     const level = Math.max(0, Math.min(2, Math.floor(Math.log2(1 / eff))))
     const CW = RIG_SPEC.canvasWidth
@@ -172,17 +171,6 @@ export default class CharacterRig {
   setPosition(x, y) { this.container.setPosition(x, y) }
   setDepth(d) { this.container.setDepth(d); return this }
 
-  setPerspectiveScale(scale) {
-    this.perspectiveScale = scale
-    this._applyContainerScale()
-    return this
-  }
-
-  _applyContainerScale() {
-    const scale = this.baseScale * this.perspectiveScale
-    this.container.setScale((this.flipped ? -1 : 1) * scale, scale)
-  }
-
   /** 초록 발광 텍스처 1회 생성 (라디얼 그라데이션) */
   static _ensureGlowTexture(scene) {
     const key = 'speak_glow'
@@ -224,7 +212,7 @@ export default class CharacterRig {
   setFlipX(flip) {
     if (this.flipped === flip) return
     this.flipped = flip
-    this._applyContainerScale()
+    this.container.scaleX = (flip ? -1 : 1) * this.baseScale
   }
 
   /** 매 프레임 호출. moving=true면 걷기, 아니면 idle 애니메이션 */
