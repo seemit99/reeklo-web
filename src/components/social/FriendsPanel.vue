@@ -254,14 +254,14 @@ defineExpose({
   width: 52px;
   height: 52px;
   border-radius: 50%;
-  background: #7c3aed;
+  background: #38bdf8;
   border: none;
   font-size: 22px;
   cursor: pointer;
   z-index: 200;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
 }
-.friends-fab:hover { background: #6d28d9; }
+.friends-fab:hover { background: #0284c7; }
 .badge {
   position: absolute;
   top: -4px; right: -4px;
@@ -288,9 +288,9 @@ defineExpose({
   pointer-events: none;
 }
 .toast {
-  background: #16213e;
-  border: 1px solid #7c3aed;
-  color: #e0e0ff;
+  background: #111a24;
+  border: 1px solid #38bdf8;
+  color: #e5edf3;
   padding: 8px 14px;
   border-radius: 8px;
   font-size: 0.85rem;
@@ -304,7 +304,7 @@ defineExpose({
   right: 24px;
   width: 320px;
   height: 440px;
-  background: #16213e;
+  background: #111a24;
   border: 1px solid #333;
   border-radius: 14px;
   display: flex;
@@ -334,7 +334,7 @@ defineExpose({
   font-size: 0.85rem;
   border-bottom: 2px solid transparent;
 }
-.tabs button.active { color: #a78bfa; border-bottom-color: #7c3aed; }
+.tabs button.active { color: #7dd3fc; border-bottom-color: #38bdf8; }
 .tab-badge {
   background: #ef4444; color: #fff; border-radius: 8px;
   font-size: 10px; padding: 1px 5px; margin-left: 2px;
@@ -343,7 +343,7 @@ defineExpose({
 .add-row { display: flex; gap: 6px; padding: 10px 12px 0; }
 .add-row input {
   flex: 1;
-  background: #0f3460;
+  background: #172634;
   border: 1px solid #333;
   border-radius: 6px;
   padding: 7px 10px;
@@ -352,10 +352,10 @@ defineExpose({
   font-size: 0.85rem;
 }
 .add-row button {
-  background: #7c3aed; border: none; border-radius: 6px;
+  background: #38bdf8; border: none; border-radius: 6px;
   color: #fff; padding: 0 14px; cursor: pointer; font-size: 0.85rem;
 }
-.add-message { color: #a78bfa; font-size: 0.78rem; padding: 6px 14px 0; }
+.add-message { color: #7dd3fc; font-size: 0.78rem; padding: 6px 14px 0; }
 
 .list { flex: 1; overflow-y: auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
 .section-label { color: #666; font-size: 0.75rem; margin: 4px 2px; }
@@ -363,7 +363,7 @@ defineExpose({
   display: flex;
   align-items: center;
   gap: 8px;
-  background: #0f3460;
+  background: #172634;
   border-radius: 8px;
   padding: 8px 10px;
 }
@@ -374,7 +374,7 @@ defineExpose({
 .actions { display: flex; gap: 4px; }
 .mini {
   position: relative;
-  background: #16213e;
+  background: #111a24;
   border: 1px solid #444;
   border-radius: 6px;
   color: #ccc;
@@ -382,7 +382,7 @@ defineExpose({
   cursor: pointer;
   font-size: 0.78rem;
 }
-.mini:hover { border-color: #7c3aed; }
+.mini:hover { border-color: #38bdf8; }
 .mini.ok { background: #166534; border-color: #22c55e; color: #fff; }
 .mini.danger:hover { border-color: #ef4444; color: #ef4444; }
 .mini-badge {
@@ -404,7 +404,7 @@ defineExpose({
 }
 .whisper-msg {
   align-self: flex-start;
-  background: #0f3460;
+  background: #172634;
   color: #fff;
   padding: 7px 12px;
   border-radius: 12px 12px 12px 4px;
@@ -414,13 +414,13 @@ defineExpose({
 }
 .whisper-msg.mine {
   align-self: flex-end;
-  background: #7c3aed;
+  background: #38bdf8;
   border-radius: 12px 12px 4px 12px;
 }
 .whisper-input { display: flex; gap: 6px; padding: 10px; border-top: 1px solid #333; }
 .whisper-input input {
   flex: 1;
-  background: #0f3460;
+  background: #172634;
   border: 1px solid #333;
   border-radius: 8px;
   padding: 8px 12px;
@@ -429,7 +429,7 @@ defineExpose({
   font-size: 0.85rem;
 }
 .whisper-input button {
-  background: #7c3aed; border: none; border-radius: 8px;
+  background: #38bdf8; border: none; border-radius: 8px;
   color: #fff; padding: 0 14px; cursor: pointer;
 }
 
@@ -446,20 +446,20 @@ defineExpose({
   width: min(340px, 92vw);
 }
 .invite-card {
-  background: #16213e;
-  border: 1px solid #7c3aed;
+  background: #111a24;
+  border: 1px solid #38bdf8;
   border-radius: 12px;
   padding: 12px 14px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
 }
-.invite-text { color: #e0e0ff; font-size: 0.88rem; margin-bottom: 10px; }
+.invite-text { color: #e5edf3; font-size: 0.88rem; margin-bottom: 10px; }
 .invite-actions { display: flex; gap: 8px; }
 .invite-actions button {
   flex: 1;
-  background: #0f3460; border: 1px solid #444; border-radius: 8px;
+  background: #172634; border: 1px solid #444; border-radius: 8px;
   color: #ccc; padding: 8px; cursor: pointer; font-size: 0.85rem;
 }
-.invite-actions button.ok { background: #7c3aed; border-color: #7c3aed; color: #fff; }
+.invite-actions button.ok { background: #38bdf8; border-color: #38bdf8; color: #fff; }
 .invite-actions button:hover { filter: brightness(1.15); }
 
 .panel-slide-enter-active, .panel-slide-leave-active { transition: all 0.2s ease; }
