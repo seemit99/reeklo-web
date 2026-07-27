@@ -89,10 +89,22 @@
           <input v-model="form.password" type="password" placeholder="비밀번호" required />
         </div>
 
+        <label v-if="mode === 'register'" class="privacy-consent">
+          <input v-model="form.privacyConsent" type="checkbox" required />
+          <span>
+            <strong>개인정보 수집 및 이용에 동의합니다. (필수)</strong>
+            <small>아이디·이메일·닉네임을 회원 관리와 서비스 제공 목적으로 수집합니다.</small>
+          </span>
+        </label>
+
         <p v-if="success" class="msg success">✅ {{ success }}</p>
         <p v-if="error" class="msg error">⚠️ {{ error }}</p>
 
-        <button type="submit" class="submit-btn" :disabled="loading">
+        <button
+          type="submit"
+          class="submit-btn"
+          :disabled="loading || (mode === 'register' && !form.privacyConsent)"
+        >
           <span v-if="loading" class="loading-dots">처리 중<span>.</span><span>.</span><span>.</span></span>
           <span v-else>{{ mode === 'login' ? '로그인' : '회원가입' }}</span>
         </button>
@@ -118,7 +130,14 @@ const mode = ref('login')   // login | register | forgot
 const loading = ref(false)
 const error = ref('')
 const success = ref('')
-const form = reactive({ username: '', email: '', password: '', nickname: '', code: '' })
+const form = reactive({
+  username: '',
+  email: '',
+  password: '',
+  nickname: '',
+  code: '',
+  privacyConsent: false,
+})
 
 const emailVerification = ref(false)   // 서버 메일 설정 여부 — 가입 시 인증 코드 요구
 const codeSending = ref(false)
@@ -138,6 +157,7 @@ function switchMode(m) {
   codeSent.value = false
   form.code = ''
   form.password = ''
+  form.privacyConsent = false
 }
 
 async function sendCode(purpose) {
@@ -188,7 +208,18 @@ async function submit() {
       await userStore.login(form.email, form.password)
       router.push('/lobby')
     } else {
-      await userStore.register(form.username, form.email, form.password, form.nickname, form.code)
+      if (!form.privacyConsent) {
+        error.value = '개인정보 수집 및 이용에 동의해주세요.'
+        return
+      }
+      await userStore.register(
+        form.username,
+        form.email,
+        form.password,
+        form.nickname,
+        form.code,
+        form.privacyConsent,
+      )
       userStore.logout()
       success.value = '회원가입 완료! 로그인해주세요.'
       mode.value = 'login'
@@ -196,6 +227,7 @@ async function submit() {
       form.nickname = ''
       form.password = ''
       form.code = ''
+      form.privacyConsent = false
       codeSent.value = false
     }
   } catch (e) {
@@ -207,6 +239,43 @@ async function submit() {
 </script>
 
 <style scoped>
+/* ── 회원가입 필수 동의 ── */
+.privacy-consent {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 4px 0 14px;
+  padding: 12px 14px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.45);
+  color: #e2e8f0;
+  cursor: pointer;
+}
+
+.privacy-consent input {
+  width: 17px;
+  height: 17px;
+  margin-top: 2px;
+  accent-color: #38bdf8;
+  flex: 0 0 auto;
+}
+
+.privacy-consent span {
+  display: grid;
+  gap: 4px;
+  line-height: 1.35;
+}
+
+.privacy-consent strong {
+  font-size: 0.82rem;
+}
+
+.privacy-consent small {
+  color: #94a3b8;
+  font-size: 0.72rem;
+}
+
 /* ── 배경 ── */
 .login-container {
   position: relative;
