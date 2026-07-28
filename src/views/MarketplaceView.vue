@@ -1,7 +1,6 @@
 <template>
   <div class="market">
     <header class="header">
-      <button @click="$router.back()">← 뒤로</button>
       <h2>🛍️ 마켓플레이스</h2>
       <span class="coin">🪙 {{ coin }}</span>
     </header>

@@ -2,7 +2,6 @@
   <div class="character-view">
     <!-- 헤더 -->
     <header class="header">
-      <button class="btn-back" @click="$router.back()">← 뒤로</button>
       <h2 class="title">캐릭터 락커룸</h2>
       <span class="nickname">@{{ userStore.user?.nickname }}</span>
     </header>
@@ -868,7 +867,6 @@ onMounted(async () => {
   --cyan:      #22d3ee;
   --amber:     #fbbf24;
   --text-dim:  #94a3b8;
-  --font-pixel: 'Galmuri11', 'Galmuri9', sans-serif;
 
   height: 100vh;
   height: var(--app-vh, 100dvh); /* 모바일: 실제 보이는 높이, Electron: 타이틀바 제외 */

@@ -1,7 +1,6 @@
 <template>
   <div class="settings-view">
     <div class="header">
-      <button @click="$router.back()">← 뒤로</button>
       <h2>설정</h2>
     </div>
 

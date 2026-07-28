@@ -1,7 +1,6 @@
 <template>
   <div class="guild-view">
     <header class="header">
-      <button @click="$router.back()">← 뒤로</button>
       <h2>⚔️ 길드</h2>
     </header>
 

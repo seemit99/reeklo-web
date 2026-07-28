@@ -91,115 +91,6 @@
       >{{ e.emoji }}</button>
     </div>
 
-    <!-- HUD -->
-    <div class="hud">
-      <button @click="goLobby">← 나가기</button>
-      <span class="plaza-name">{{ roomStore.currentPlaza?.name }}</span>
-      <span class="user-count">👤 {{ onlineCount }}명</span>
-      <button v-if="canDecorate" class="decor-btn" :class="{ active: decorMode }" @click="toggleDecor">
-        🛠️ {{ decorMode ? '꾸미기 종료' : '꾸미기' }}
-      </button>
-      <button class="settings-btn" title="화면 설정" @click="showSettings = !showSettings">⚙️</button>
-    </div>
-
-    <!-- 광장 꾸미기 툴바 -->
-    <div v-if="decorMode" class="decor-toolbar">
-      <div class="decor-palette">
-        <button v-for="it in DECOR_ITEMS" :key="it.key" :title="it.label" @click="addDecor(it.key)">
-          {{ it.emoji }}
-        </button>
-      </div>
-      <div class="decor-controls">
-        <template v-if="decorSelected">
-          <span class="hint">선택됨 —</span>
-          <button @click="phaserRef.scaleSelectedDecoration(0.15)">크게 ＋</button>
-          <button @click="phaserRef.scaleSelectedDecoration(-0.15)">작게 －</button>
-          <button @click="phaserRef.flipSelectedDecoration()">⇄ 반전</button>
-          <button class="danger" @click="removeDecor">🗑 삭제</button>
-        </template>
-        <span v-else class="hint">가구를 골라 배치하고, 드래그로 옮기세요</span>
-        <span class="spacer" />
-        <button class="save" @click="saveDecor">💾 저장</button>
-      </div>
-    </div>
-
-    <!-- 화면 설정 패널 (줌은 마우스 휠로도 조절 가능) -->
-    <div v-if="showSettings" class="settings-panel">
-      <div class="settings-header">
-        <h4>화면 설정</h4>
-        <button @click="showSettings = false">✕</button>
-      </div>
-      <label class="zoom-label">
-        화면 크기 <span class="zoom-value">{{ Math.round(zoomLevel * 100) }}%</span>
-      </label>
-      <div class="zoom-row">
-        <button class="zoom-step" @click="stepZoom(-0.1)">−</button>
-        <input
-          type="range"
-          :min="ZOOM_MIN" :max="ZOOM_MAX" step="0.05"
-          v-model.number="zoomLevel"
-          @input="applyZoom"
-        />
-        <button class="zoom-step" @click="stepZoom(0.1)">+</button>
-      </div>
-      <button class="zoom-reset" @click="resetZoom">기본값 ({{ Math.round(ZOOM_DEFAULT * 100) }}%)</button>
-      <p class="zoom-hint">광장에서 마우스 휠로도 조절돼요</p>
-      <button class="zoom-reset" @click="goSettings">⚙️ 전체 설정 열기</button>
-    </div>
-
-    <!-- 방 목록 패널 -->
-    <transition name="slide">
-      <div v-if="showRooms" class="room-panel">
-        <div class="room-panel-header">
-          <h3>방 목록</h3>
-          <button @click="showRooms = false">✕</button>
-        </div>
-        <div class="room-list">
-          <div
-            v-for="room in roomStore.rooms"
-            :key="room.id"
-            class="room-card"
-            @click="enterRoom(room)"
-          >
-            <span class="room-title">{{ room.title }}</span>
-            <span class="room-info">{{ room.currentUsers }}/{{ room.maxUsers }} {{ room.isPrivate ? '🔒' : '' }}</span>
-          </div>
-          <p v-if="!roomStore.rooms.length" class="empty">방이 없습니다.</p>
-        </div>
-        <button class="create-btn" @click="showCreateRoom = true">+ 방 만들기</button>
-      </div>
-    </transition>
-
-    <!-- 방 생성 모달 -->
-    <div v-if="showCreateRoom" class="modal-overlay" @click.self="showCreateRoom = false">
-      <div class="modal">
-        <h3>방 만들기</h3>
-        <input v-model="newRoom.title" placeholder="방 제목" />
-        <select v-model="newRoom.roomType">
-          <option value="GENERAL">일반</option>
-          <option value="PARTY">파티 모집</option>
-          <option value="PERSONAL">개인 방</option>
-        </select>
-        <label>
-          <input type="checkbox" v-model="newRoom.isPrivate" /> 비밀방
-        </label>
-        <input v-if="newRoom.isPrivate" v-model="newRoom.password" placeholder="비밀번호" />
-        <div class="modal-actions">
-          <button @click="showCreateRoom = false">취소</button>
-          <button class="primary" @click="createRoom">생성</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- HUD 방 버튼 -->
-    <div class="room-toggle-btn" @click="toggleRooms">
-      🚪 방 목록 {{ roomStore.rooms.length > 0 ? `(${roomStore.rooms.length})` : '' }}
-    </div>
-
-    <!-- 연결 상태 표시 -->
-    <div class="connection-status" :class="{ connected: socketStore.connected }">
-      {{ socketStore.connected ? '● 연결됨' : '○ 연결 중...' }}
-    </div>
   </div>
 </template>
 
@@ -238,9 +129,15 @@ const userParts   = ref(new Map())  // userId → parts[]
 const userLayers  = ref(new Map())  // userId → layerOrder[]
 const userRigs    = ref(new Map())  // userId → rigPivots {HEAD:{x,y},...}
 const onlineCount = computed(() => onlineUsers.value.size + 1)  // +나
+watch(onlineCount, (count) => {
+  roomStore.currentPresenceCount = count
+  if (roomStore.currentPlaza && String(roomStore.currentPlaza.id) === String(plazaId)) {
+    roomStore.currentPlaza.currentUsers = count
+  }
+  const listed = roomStore.plazas.find(plaza => String(plaza.id) === String(plazaId))
+  if (listed) listed.currentUsers = count
+}, { immediate: true })
 
-const showRooms      = ref(false)
-const showCreateRoom = ref(false)
 const showSettings   = ref(false)
 
 // ── 친구/설정/우클릭 메뉴 ──────────────────────────────
@@ -367,7 +264,7 @@ function sendEmote(key) {
 }
 
 function goSettings() {
-  router.push('/settings')
+  router.push({ name: 'Plaza', params: { id: plazaId }, query: { panel: 'settings' } })
 }
 
 // ── 개인 광장 꾸미기 ──────────────────────────────────
@@ -416,6 +313,11 @@ watch(() => settingsStore.settings.showNicknames, (v) => {
 
 // 화면 줌 — 저장된 값 복원 (슬라이더/휠 어느 쪽으로 바꿔도 동기화·저장됨)
 let savedZoom = parseFloat(localStorage.getItem('plazaZoom'))
+if (localStorage.getItem('plazaZoomVersion') !== '2') {
+  savedZoom = ZOOM_DEFAULT
+  localStorage.setItem('plazaZoom', String(ZOOM_DEFAULT))
+  localStorage.setItem('plazaZoomVersion', '2')
+}
 // 모바일: 저장값이 있어도 모바일 상한으로 캡 (과거 데스크톱 배율이 남아 너무 가깝던 문제)
 if (IS_MOBILE && isFinite(savedZoom)) savedZoom = Math.min(savedZoom, ZOOM_MOBILE_MAX)
 const zoomLevel = ref(isFinite(savedZoom) ? savedZoom : ZOOM_DEFAULT)
@@ -436,8 +338,6 @@ function onZoomChange(z) {
   zoomLevel.value = Math.round(z * 100) / 100
   localStorage.setItem('plazaZoom', String(zoomLevel.value))
 }
-const newRoom = ref({ title: '', roomType: 'GENERAL', isPrivate: false, password: '' })
-
 let positionSub = null
 let chatSub     = null
 let userJoinSub = null
@@ -480,14 +380,37 @@ onMounted(async () => {
     await userStore.fetchMe().catch(() => {})
   }
   await roomStore.fetchPlaza(plazaId)
+  roomStore.updatePlazaLoading(
+    '광장 연결을 준비하는 중',
+    38,
+    roomStore.currentPlaza?.name ?? '',
+  )
+  if (roomStore.currentPlaza?.isPrivate && !sessionStorage.getItem(`plazaAccess:${plazaId}`)) {
+    const password = window.prompt('비밀 광장 입장 비밀번호를 입력해 주세요.')
+    if (password == null) {
+      const fallback = await roomStore.assignPlaza()
+      router.replace(`/plaza/${fallback.id}`)
+      return
+    }
+    try {
+      await roomStore.requestPlazaAccess(plazaId, password)
+    } catch (error) {
+      alert(error.response?.data?.message ?? '광장 비밀번호가 올바르지 않습니다.')
+      const fallback = await roomStore.assignPlaza()
+      router.replace(`/plaza/${fallback.id}`)
+      return
+    }
+  }
   myGuildName.value = (await api.get('/api/guilds/me').catch(() => null))?.data?.data?.name ?? ''
   // 캐릭터 preset + 파츠 사전 로드
   await Promise.all([
     characterStore.fetchParts(),
     characterStore.fetchPreset()
   ]).catch(() => {})
+  roomStore.updatePlazaLoading('캐릭터를 준비하는 중', 68)
   // 소켓은 App.vue가 전역으로 관리 — 여기선 연결 보장만 (새로 connect하면 친구/귓속말 리스너가 끊김)
   socketStore.ensureConnected()
+  roomStore.updatePlazaLoading('실시간 연결을 확인하는 중', 84)
   socketStore.client?.on('social:chat', onSocialChatBubble)
   offReconnect = socketStore.onReconnect(recoverConnection)
   document.addEventListener('visibilitychange', onVisibilityChange)
@@ -625,7 +548,8 @@ function subscribeAll() {
     nickname:   userStore.user?.nickname,
     parts:      getMyEquippedParts(),
     layerOrder: [...characterStore.layerOrder],
-    rigPivots:  serializeRigPivots(characterStore.rigPivots)
+    rigPivots:  serializeRigPivots(characterStore.rigPivots),
+    accessToken: sessionStorage.getItem(`plazaAccess:${id}`) ?? undefined,
   })
 }
 
@@ -664,6 +588,7 @@ function onSceneReady() {
     phaserRef.value?.setNicknamesVisible(settingsStore.settings.showNicknames)
     // 광장 꾸미기 배치 렌더 (방문자도 보임)
     phaserRef.value?.loadDecorations(roomStore.currentPlaza?.decorations || [])
+    roomStore.finishPlazaLoading()
   }, 300)
 }
 
@@ -681,34 +606,6 @@ function onProximityLeave(userId) {
   webrtcService.disconnect(userId)
 }
 
-async function toggleRooms() {
-  showRooms.value = !showRooms.value
-  if (showRooms.value) await roomStore.fetchRooms(plazaId)
-}
-
-async function createRoom() {
-  if (!newRoom.value.title.trim()) return
-  const room = await roomStore.createRoom(plazaId, { ...newRoom.value })
-  showCreateRoom.value = false
-  newRoom.value = { title: '', roomType: 'GENERAL', isPrivate: false, password: '' }
-  await roomStore.fetchRooms(plazaId)
-  await enterRoom(room)
-}
-
-async function enterRoom(room) {
-  await roomStore.joinRoom(room.id, null)
-  router.push(`/room/${room.id}`)
-}
-
-async function goLobby() {
-  // 인원수 카운터 정리는 실패해도 나가기를 막으면 안 됨 (퇴장 알림은 onUnmounted의 WS leave가 담당)
-  try {
-    await roomStore.leavePlaza(plazaId)
-  } catch (e) {
-    console.warn('[Plaza] leavePlaza 실패 (무시하고 이동):', e)
-  }
-  router.push('/lobby')
-}
 </script>
 
 <style scoped>
@@ -987,7 +884,7 @@ async function goLobby() {
 .room-panel {
   position: absolute;
   right: 0; top: 0; bottom: 0;
-  width: 280px;
+  width: 340px;
   background: #111a24;
   border-left: 1px solid #333;
   display: flex;
@@ -1006,6 +903,13 @@ async function goLobby() {
   background: none; border: none; color: #888; cursor: pointer; font-size: 1.2rem;
 }
 .room-list { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.room-filters { padding: 10px 12px; display: grid; gap: 7px; border-bottom: 1px solid #333; }
+.room-filters input, .room-filters select {
+  min-width: 0; padding: 7px 9px; color: #fff; background: #172634;
+  border: 1px solid #334155; border-radius: 6px;
+}
+.room-filters label { color: #cbd5e1; font-size: .8rem; }
+.room-filters button { padding: 7px; border: 0; border-radius: 6px; color: #fff; background: #0284c7; cursor: pointer; }
 .room-card {
   display: flex;
   justify-content: space-between;
@@ -1019,6 +923,8 @@ async function goLobby() {
 }
 .room-card:hover { border-color: #38bdf8; }
 .room-title { color: #fff; font-size: 0.9rem; }
+.room-category { margin-right: 6px; padding: 2px 5px; border-radius: 4px; color: #7dd3fc; background: #0ea5e933; font-size: .7rem; }
+.room-tags { margin-top: 5px; display: flex; gap: 5px; flex-wrap: wrap; color: #67e8f9; font-size: .7rem; }
 .room-info { color: #888; font-size: 0.8rem; }
 .empty { color: #555; text-align: center; margin-top: 20px; }
 .create-btn {
@@ -1100,7 +1006,7 @@ async function goLobby() {
     min-width: 0;
   }
   .user-count { font-size: 12px; white-space: nowrap; }
-  .room-panel { width: min(280px, 85vw); }
+  .room-panel { width: min(340px, 92vw); }
   .room-toggle-btn {
     bottom: auto;
     top: 48px;

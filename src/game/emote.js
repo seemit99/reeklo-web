@@ -18,7 +18,9 @@ const EMOJI_OF = Object.fromEntries(EMOTES.map((e) => [e.key, e.emoji]))
 export function showEmoteAbove(scene, sprite, emoteKey) {
   const emoji = EMOJI_OF[emoteKey] || emoteKey
   const txt = scene.add.text(sprite.x, sprite.y - 70, emoji, {
-    fontSize: '34px',
+    fontSize: '32px',
+    // 일부 컬러 이모지의 실제 글리프가 폰트 메트릭보다 커서 잘리는 현상을 방지한다.
+    padding: { x: 12, y: 12 },
     resolution: TEXT_RESOLUTION,
   }).setOrigin(0.5).setDepth(30)
 

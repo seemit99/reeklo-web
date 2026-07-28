@@ -1,21 +1,13 @@
 <template>
   <div class="login-container">
-    <!-- 배경 장식 -->
-    <div class="bg-orb bg-orb--1"></div>
-    <div class="bg-orb bg-orb--2"></div>
-    <div class="bg-orb bg-orb--3"></div>
-    <div class="grid-overlay"></div>
-
     <div class="login-box">
       <!-- 박스 테두리 글로우 -->
       <div class="box-glow"></div>
 
       <!-- 로고 -->
       <div class="logo-wrap">
-        <span class="logo-icon">⚡</span>
         <h1 class="logo-text">Reeklo</h1>
       </div>
-      <p class="subtitle">게이머들의 2D 소통 공간</p>
 
       <!-- 탭 -->
       <div class="tabs" v-if="mode !== 'forgot'">
@@ -28,7 +20,6 @@
       <form v-if="mode === 'forgot'" @submit.prevent="resetPassword">
         <p class="forgot-title">비밀번호 찾기</p>
         <div class="input-wrap">
-          <span class="input-icon">📧</span>
           <input v-model="form.email" type="email" placeholder="가입한 이메일" required />
         </div>
         <button type="button" class="code-btn" :disabled="codeSending" @click="sendResetCode">
@@ -36,11 +27,9 @@
         </button>
         <template v-if="codeSent">
           <div class="input-wrap">
-            <span class="input-icon">🔢</span>
             <input v-model="form.code" type="text" placeholder="메일로 받은 6자리 코드" required />
           </div>
           <div class="input-wrap">
-            <span class="input-icon">🔒</span>
             <input v-model="form.password" type="password" placeholder="새 비밀번호 (6자 이상)" required />
           </div>
         </template>
@@ -58,16 +47,13 @@
       <form v-else @submit.prevent="submit">
         <template v-if="mode === 'register'">
           <div class="input-wrap">
-            <span class="input-icon">👤</span>
             <input v-model="form.username" type="text" placeholder="아이디" required />
           </div>
           <div class="input-wrap">
-            <span class="input-icon">✏️</span>
             <input v-model="form.nickname" type="text" placeholder="닉네임" required />
           </div>
         </template>
         <div class="input-wrap">
-          <span class="input-icon">📧</span>
           <input v-model="form.email" type="email" placeholder="이메일" required />
         </div>
 
@@ -75,7 +61,6 @@
         <template v-if="mode === 'register' && emailVerification">
           <div class="code-row">
             <div class="input-wrap code-input">
-              <span class="input-icon">🔢</span>
               <input v-model="form.code" type="text" placeholder="이메일 인증 코드" required />
             </div>
             <button type="button" class="code-btn inline" :disabled="codeSending" @click="sendSignupCode">
@@ -85,7 +70,6 @@
         </template>
 
         <div class="input-wrap">
-          <span class="input-icon">🔒</span>
           <input v-model="form.password" type="password" placeholder="비밀번호" required />
         </div>
 
@@ -121,10 +105,12 @@
 import { ref, reactive, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/userStore'
+import { useRoomStore } from '@/stores/roomStore'
 import api from '@/services/api'
 
 const router = useRouter()
 const userStore = useUserStore()
+const roomStore = useRoomStore()
 
 const mode = ref('login')   // login | register | forgot
 const loading = ref(false)
@@ -206,7 +192,8 @@ async function submit() {
   try {
     if (mode.value === 'login') {
       await userStore.login(form.email, form.password)
-      router.push('/lobby')
+      const plaza = await roomStore.assignPlaza()
+      router.push(`/plaza/${plaza.id}`)
     } else {
       if (!form.privacyConsent) {
         error.value = '개인정보 수집 및 이용에 동의해주세요.'
@@ -374,11 +361,7 @@ async function submit() {
   align-items: center;
   justify-content: center;
   gap: 10px;
-  margin-bottom: 6px;
-}
-.logo-icon {
-  font-size: 1.8rem;
-  filter: drop-shadow(0 0 8px #7dd3fc);
+  margin-bottom: 28px;
 }
 .logo-text {
   font-size: 2rem;
@@ -455,7 +438,7 @@ form { display: flex; flex-direction: column; gap: 12px; }
 }
 .input-wrap input {
   width: 100%;
-  padding: 12px 12px 12px 40px;
+  padding: 12px;
   border: 1px solid rgba(255,255,255,0.08);
   border-radius: 10px;
   background: rgba(0,0,0,0.25);
