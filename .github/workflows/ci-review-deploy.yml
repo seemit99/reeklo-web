@@ -48,32 +48,45 @@ jobs:
           fetch-depth: 0
 
       - name: Get diff
-        id: diff
         run: |
-          echo "DIFF<<EOFMARKER" >> $GITHUB_OUTPUT
-          git diff origin/${{ github.base_ref }}...HEAD -- '*.vue' '*.js' '*.ts' '*.css' | head -3000 >> $GITHUB_OUTPUT
-          echo "EOFMARKER" >> $GITHUB_OUTPUT
+          git diff origin/${{ github.base_ref }}...HEAD -- '*.vue' '*.js' '*.ts' '*.css' \
+            | head -3000 > /tmp/pr.diff
 
       - name: Claude Opus Review
         id: review
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
-          RESPONSE=$(curl -s https://api.anthropic.com/v1/messages \
+          {
+            echo "당신은 시니어 프론트엔드 코드 리뷰어입니다. Vue.js + Phaser.js 프로젝트의 PR diff를 리뷰하세요."
+            echo
+            echo "Diff:"
+            cat /tmp/pr.diff
+            echo
+            echo "리뷰 형식:"
+            echo "- VERDICT: APPROVE 또는 REQUEST_CHANGES"
+            echo "- SUMMARY: 1줄 요약"
+            echo "- ISSUES: 구체적 이슈"
+            echo "- SUGGESTIONS: 개선 제안"
+          } > /tmp/review-prompt.txt
+
+          PAYLOAD=$(jq -n --rawfile content /tmp/review-prompt.txt '{
+            model: "claude-sonnet-4-6-20250514",
+            max_tokens: 2000,
+            messages: [{ role: "user", content: $content }]
+          }')
+
+          RESPONSE=$(curl -sS https://api.anthropic.com/v1/messages \
             -H "Content-Type: application/json" \
             -H "x-api-key: $ANTHROPIC_API_KEY" \
             -H "anthropic-version: 2023-06-01" \
-            -d "{
-              \"model\": \"claude-sonnet-4-6-20250514\",
-              \"max_tokens\": 2000,
-              \"messages\": [{
-                \"role\": \"user\",
-                \"content\": \"당신은 시니어 프론트엔드 코드 리뷰어입니다. Vue.js + Phaser.js 프로젝트의 PR diff를 리뷰하세요.\n\nDiff:\n${{ steps.diff.outputs.DIFF }}\n\n리뷰 형식:\n- VERDICT: APPROVE 또는 REQUEST_CHANGES\n- SUMMARY: 1줄 요약\n- ISSUES: 구체적 이슈\n- SUGGESTIONS: 개선 제안\"
-              }]
-            }")
+            -d "$PAYLOAD")
 
           echo "REVIEW<<EOFMARKER" >> $GITHUB_OUTPUT
-          echo "$RESPONSE" | jq -r '.content[0].text // "리뷰 생성 실패"' >> $GITHUB_OUTPUT
+          echo "$RESPONSE" | jq -r '
+            .content[0].text //
+            ("외부 리뷰 API를 사용할 수 없어 자동 리뷰를 건너뜁니다: " + (.error.message // "알 수 없는 오류"))
+          ' >> $GITHUB_OUTPUT
           echo "EOFMARKER" >> $GITHUB_OUTPUT
 
       - name: Post review comment

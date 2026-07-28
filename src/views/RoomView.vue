@@ -187,9 +187,8 @@ async function goBack() {
 
 <style scoped>
 .room-view {
-  height: 100vh;
-  height: var(--app-vh, 100dvh);
-  background: #1a1a2e;
+  height: 100%;
+  background: #0b1118;
   color: #fff;
   display: flex;
   flex-direction: column;
@@ -200,12 +199,12 @@ async function goBack() {
   align-items: center;
   gap: 12px;
   padding: 10px 16px;
-  background: #16213e;
+  background: #111a24;
   border-bottom: 1px solid #333;
 }
 .header button {
   padding: 6px 12px;
-  background: #7c3aed;
+  background: #38bdf8;
   border: none;
   border-radius: 6px;
   color: #fff;
@@ -213,12 +212,12 @@ async function goBack() {
 }
 .room-title { font-size: 1rem; font-weight: bold; }
 .room-type-badge {
-  background: #7c3aed33;
-  border: 1px solid #7c3aed;
+  background: #38bdf833;
+  border: 1px solid #38bdf8;
   border-radius: 4px;
   padding: 2px 8px;
   font-size: 0.75rem;
-  color: #a78bfa;
+  color: #7dd3fc;
 }
 .user-count { margin-left: auto; color: #888; font-size: 0.9rem; }
 
@@ -230,7 +229,7 @@ async function goBack() {
 
 .sidebar {
   width: 200px;
-  background: #16213e;
+  background: #111a24;
   border-right: 1px solid #333;
   padding: 16px;
   display: flex;
@@ -246,7 +245,7 @@ async function goBack() {
   padding: 4px 0;
 }
 .dot { color: #22c55e; font-size: 0.6rem; }
-.user-item.voice .dot { color: #7c3aed; }
+.user-item.voice .dot { color: #38bdf8; }
 .voice-icon { margin-left: auto; }
 
 .danger-btn {
@@ -280,16 +279,16 @@ async function goBack() {
   align-items: baseline;
 }
 .message.mine { flex-direction: row-reverse; }
-.sender { color: #a78bfa; font-size: 0.8rem; white-space: nowrap; }
+.sender { color: #7dd3fc; font-size: 0.8rem; white-space: nowrap; }
 .text {
-  background: #16213e;
+  background: #111a24;
   padding: 6px 10px;
   border-radius: 8px;
   font-size: 0.9rem;
   max-width: 60%;
   word-break: break-word;
 }
-.message.mine .text { background: #4c1d95; }
+.message.mine .text { background: rgba(14,165,233,.72); }
 
 .chat-input {
   display: flex;
@@ -299,17 +298,17 @@ async function goBack() {
 }
 .chat-input input {
   flex: 1;
-  background: #16213e;
+  background: #111a24;
   border: 1px solid #333;
   border-radius: 6px;
   padding: 8px 12px;
   color: #fff;
   outline: none;
 }
-.chat-input input:focus { border-color: #7c3aed; }
+.chat-input input:focus { border-color: #38bdf8; }
 .chat-input button {
   padding: 8px 16px;
-  background: #7c3aed;
+  background: #38bdf8;
   border: none;
   border-radius: 6px;
   color: #fff;
@@ -346,4 +345,18 @@ async function goBack() {
   .chat-input button { font-size: 16px; } /* iOS 포커스 시 자동 확대 방지 */
   .message .text { max-width: 80%; }
 }
+
+.room-view {
+  background:
+    radial-gradient(circle at 10% 10%, rgba(56,189,248,.12), transparent 32%),
+    #0b1118;
+}
+.header, .sidebar, .text, .chat-input input {
+  background: rgba(17,26,36,.66);
+  border-color: rgba(255,255,255,.15);
+  backdrop-filter: blur(18px) saturate(130%);
+  -webkit-backdrop-filter: blur(18px) saturate(130%);
+}
+.header { box-shadow: inset 0 1px 0 rgba(255,255,255,.07), 0 12px 30px rgba(0,0,0,.18); }
+.chat-input { background: rgba(11,17,24,.42); border-color: rgba(255,255,255,.14); }
 </style>

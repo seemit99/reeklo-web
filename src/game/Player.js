@@ -2,6 +2,7 @@ import Phaser from 'phaser'
 import CharacterRig from './CharacterRig'
 import { TEXT_RESOLUTION } from './display'
 import { showEmoteAbove } from './emote'
+import ChatBubble from './ChatBubble'
 
 export default class Player {
   constructor(scene, x, y, nickname = '나', guildName = '') {
@@ -43,14 +44,7 @@ export default class Player {
     }).setOrigin(0.5).setDepth(30).setVisible(!!this.guildName)
 
     // 채팅 말풍선 (숨김 상태, 항상 최상단)
-    this.bubbleText = scene.add.text(x, y - 62, '', {
-      fontSize: '13px',
-      color: '#ffffff',
-      backgroundColor: '#0369a1dd',
-      padding: { x: 8, y: 4 },
-      wordWrap: { width: 160 },
-      resolution: TEXT_RESOLUTION
-    }).setOrigin(0.5).setVisible(false).setDepth(31)
+    this.chatBubble = new ChatBubble(scene, x, y - 72, 31)
 
     this.bubbleTimer = null
 
@@ -74,7 +68,7 @@ export default class Player {
     this.rig.setPosition(x, y)
     this.nameTag.setPosition(x, y - 38)
     this.guildTag.setPosition(x, y + 42)
-    this.bubbleText.setPosition(x, y - 62)
+    this.chatBubble.setPosition(x, y - 72)
   }
 
   // 커스텀 파츠 적용 (표준 규격 360x480 이미지 → 리그 슬롯 교체)
@@ -138,10 +132,10 @@ export default class Player {
   }
 
   showChat(message) {
-    this.bubbleText.setText(message).setVisible(true)
+    this.chatBubble.show(message)
     if (this.bubbleTimer) clearTimeout(this.bubbleTimer)
     this.bubbleTimer = setTimeout(() => {
-      this.bubbleText.setVisible(false)
+      this.chatBubble.hide()
     }, 4000)
   }
 
@@ -160,6 +154,6 @@ export default class Player {
     this.sprite.destroy()
     this.nameTag.destroy()
     this.guildTag.destroy()
-    this.bubbleText.destroy()
+    this.chatBubble.destroy()
   }
 }

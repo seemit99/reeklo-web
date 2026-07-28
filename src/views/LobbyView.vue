@@ -160,33 +160,33 @@ function logout() {
 </script>
 
 <style scoped>
-.lobby { height: 100vh; height: var(--app-vh, 100dvh); background: #1a1a2e; color: #fff; display: flex; flex-direction: column; }
+.lobby { height: 100vh; height: var(--app-vh, 100dvh); background: #0b1118; color: #fff; display: flex; flex-direction: column; }
 .header {
   display: flex; justify-content: space-between; align-items: center;
-  padding: 16px 24px; background: #16213e; border-bottom: 1px solid #333;
+  padding: 16px 24px; background: #111a24; border-bottom: 1px solid #333;
 }
-h1 { color: #7c3aed; }
+h1 { color: #38bdf8; }
 .user-info { display: flex; align-items: center; gap: 12px; }
 .user-info button {
-  padding: 6px 14px; background: #7c3aed; border: none;
+  padding: 6px 14px; background: #38bdf8; border: none;
   border-radius: 6px; color: #fff; cursor: pointer;
 }
 .content { padding: 24px; flex: 1; overflow-y: auto; }
-.coin { background: #0f3460; border: 1px solid #7c3aed; border-radius: 8px; padding: 5px 12px; color: #ffd76a; font-weight: bold; font-size: 0.9rem; }
+.coin { background: #172634; border: 1px solid #38bdf8; border-radius: 8px; padding: 5px 12px; color: #ffd76a; font-weight: bold; font-size: 0.9rem; }
 
 /* 일일 출석 */
 .checkin {
   display: flex; align-items: center; gap: 14px;
-  background: linear-gradient(135deg, #2a1a4e, #16213e);
-  border: 1px solid #7c3aed; border-radius: 12px;
+  background: linear-gradient(135deg, #17212c, #111a24);
+  border: 1px solid #38bdf8; border-radius: 12px;
   padding: 14px 18px; margin-bottom: 22px;
 }
-.checkin.done { border-color: #2a2a4a; opacity: 0.8; }
+.checkin.done { border-color: #24313d; opacity: 0.8; }
 .checkin-info { display: flex; flex-direction: column; gap: 2px; flex: 1; }
 .checkin-title { font-weight: bold; }
 .checkin-sub { color: #aaa; font-size: 0.82rem; }
-.checkin-btn { background: #7c3aed; border: none; border-radius: 8px; color: #fff; padding: 9px 18px; cursor: pointer; font-weight: 600; }
-.checkin-btn:hover:not(:disabled) { background: #6d28d9; }
+.checkin-btn { background: #38bdf8; border: none; border-radius: 8px; color: #fff; padding: 9px 18px; cursor: pointer; font-weight: 600; }
+.checkin-btn:hover:not(:disabled) { background: #0284c7; }
 .checkin-done { color: #22c55e; font-weight: bold; }
 
 h2 { margin-bottom: 20px; }
@@ -194,16 +194,16 @@ h2 { margin-bottom: 20px; }
 
 /* 온보딩 */
 .onboard-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.7); display: flex; align-items: center; justify-content: center; z-index: 300; }
-.onboard { background: #16213e; border: 1px solid #7c3aed; border-radius: 16px; padding: 28px; width: min(420px, 92vw); text-align: center; }
+.onboard { background: #111a24; border: 1px solid #38bdf8; border-radius: 16px; padding: 28px; width: min(420px, 92vw); text-align: center; }
 .onboard h2 { margin-bottom: 8px; font-size: 1.3rem; }
 .onboard-sub { color: #aaa; font-size: 0.88rem; margin-bottom: 18px; }
 .game-chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 20px; }
-.game-chips button { background: #0f3460; border: 1px solid #444; border-radius: 20px; color: #ccc; padding: 8px 16px; cursor: pointer; }
-.game-chips button.sel { background: #7c3aed; border-color: #7c3aed; color: #fff; }
+.game-chips button { background: #172634; border: 1px solid #444; border-radius: 20px; color: #ccc; padding: 8px 16px; cursor: pointer; }
+.game-chips button.sel { background: #38bdf8; border-color: #38bdf8; color: #fff; }
 .onboard-actions { display: flex; gap: 10px; justify-content: center; }
 .onboard-actions button { padding: 10px 22px; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; }
 .onboard-actions .skip { background: #333; color: #ccc; }
-.onboard-actions .go { background: #7c3aed; color: #fff; }
+.onboard-actions .go { background: #38bdf8; color: #fff; }
 
 /* ── 모바일 ── */
 @media (max-width: 600px) {
@@ -216,12 +216,29 @@ h2 { margin-bottom: 20px; }
   .plaza-card { padding: 14px; }
 }
 .plaza-card {
-  background: #16213e; padding: 20px; border-radius: 10px;
+  background: #111a24; padding: 20px; border-radius: 10px;
   cursor: pointer; border: 1px solid #333; transition: all 0.2s;
 }
-.plaza-card:hover { border-color: #7c3aed; transform: translateY(-2px); }
+.plaza-card:hover { border-color: #38bdf8; transform: translateY(-2px); }
 .plaza-card.loading { opacity: 0.6; cursor: wait; pointer-events: none; }
 .plaza-name { font-size: 1.1rem; font-weight: bold; margin-bottom: 6px; }
-.plaza-game { color: #7c3aed; font-size: 0.85rem; margin-bottom: 8px; }
+.plaza-game { color: #38bdf8; font-size: 0.85rem; margin-bottom: 8px; }
 .plaza-users { color: #888; font-size: 0.85rem; }
+
+/* App-wide neutral glass theme */
+.lobby {
+  background:
+    radial-gradient(circle at 12% 8%, rgba(56,189,248,.14), transparent 30%),
+    radial-gradient(circle at 88% 92%, rgba(148,163,184,.1), transparent 34%),
+    #0b1118;
+}
+.header, .checkin, .onboard, .plaza-card {
+  background: rgba(17,26,36,.68);
+  border-color: rgba(255,255,255,.16);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.07), 0 16px 42px rgba(0,0,0,.2);
+  backdrop-filter: blur(18px) saturate(130%);
+  -webkit-backdrop-filter: blur(18px) saturate(130%);
+}
+.header { border-bottom: 1px solid rgba(255,255,255,.14); }
+.coin, .game-chips button { background: rgba(255,255,255,.07); border-color: rgba(255,255,255,.16); }
 </style>

@@ -1,21 +1,13 @@
 <template>
   <div class="login-container">
-    <!-- 배경 장식 -->
-    <div class="bg-orb bg-orb--1"></div>
-    <div class="bg-orb bg-orb--2"></div>
-    <div class="bg-orb bg-orb--3"></div>
-    <div class="grid-overlay"></div>
-
     <div class="login-box">
       <!-- 박스 테두리 글로우 -->
       <div class="box-glow"></div>
 
       <!-- 로고 -->
       <div class="logo-wrap">
-        <span class="logo-icon">⚡</span>
         <h1 class="logo-text">Reeklo</h1>
       </div>
-      <p class="subtitle">게이머들의 2D 소통 공간</p>
 
       <!-- 탭 -->
       <div class="tabs" v-if="mode !== 'forgot'">
@@ -28,7 +20,6 @@
       <form v-if="mode === 'forgot'" @submit.prevent="resetPassword">
         <p class="forgot-title">비밀번호 찾기</p>
         <div class="input-wrap">
-          <span class="input-icon">📧</span>
           <input v-model="form.email" type="email" placeholder="가입한 이메일" required />
         </div>
         <button type="button" class="code-btn" :disabled="codeSending" @click="sendResetCode">
@@ -36,11 +27,9 @@
         </button>
         <template v-if="codeSent">
           <div class="input-wrap">
-            <span class="input-icon">🔢</span>
             <input v-model="form.code" type="text" placeholder="메일로 받은 6자리 코드" required />
           </div>
           <div class="input-wrap">
-            <span class="input-icon">🔒</span>
             <input v-model="form.password" type="password" placeholder="새 비밀번호 (6자 이상)" required />
           </div>
         </template>
@@ -58,16 +47,13 @@
       <form v-else @submit.prevent="submit">
         <template v-if="mode === 'register'">
           <div class="input-wrap">
-            <span class="input-icon">👤</span>
             <input v-model="form.username" type="text" placeholder="아이디" required />
           </div>
           <div class="input-wrap">
-            <span class="input-icon">✏️</span>
             <input v-model="form.nickname" type="text" placeholder="닉네임" required />
           </div>
         </template>
         <div class="input-wrap">
-          <span class="input-icon">📧</span>
           <input v-model="form.email" type="email" placeholder="이메일" required />
         </div>
 
@@ -75,7 +61,6 @@
         <template v-if="mode === 'register' && emailVerification">
           <div class="code-row">
             <div class="input-wrap code-input">
-              <span class="input-icon">🔢</span>
               <input v-model="form.code" type="text" placeholder="이메일 인증 코드" required />
             </div>
             <button type="button" class="code-btn inline" :disabled="codeSending" @click="sendSignupCode">
@@ -85,14 +70,25 @@
         </template>
 
         <div class="input-wrap">
-          <span class="input-icon">🔒</span>
           <input v-model="form.password" type="password" placeholder="비밀번호" required />
         </div>
+
+        <label v-if="mode === 'register'" class="privacy-consent">
+          <input v-model="form.privacyConsent" type="checkbox" required />
+          <span>
+            <strong>개인정보 수집 및 이용에 동의합니다. (필수)</strong>
+            <small>아이디·이메일·닉네임을 회원 관리와 서비스 제공 목적으로 수집합니다.</small>
+          </span>
+        </label>
 
         <p v-if="success" class="msg success">✅ {{ success }}</p>
         <p v-if="error" class="msg error">⚠️ {{ error }}</p>
 
-        <button type="submit" class="submit-btn" :disabled="loading">
+        <button
+          type="submit"
+          class="submit-btn"
+          :disabled="loading || (mode === 'register' && !form.privacyConsent)"
+        >
           <span v-if="loading" class="loading-dots">처리 중<span>.</span><span>.</span><span>.</span></span>
           <span v-else>{{ mode === 'login' ? '로그인' : '회원가입' }}</span>
         </button>
@@ -109,16 +105,25 @@
 import { ref, reactive, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/userStore'
+import { useRoomStore } from '@/stores/roomStore'
 import api from '@/services/api'
 
 const router = useRouter()
 const userStore = useUserStore()
+const roomStore = useRoomStore()
 
 const mode = ref('login')   // login | register | forgot
 const loading = ref(false)
 const error = ref('')
 const success = ref('')
-const form = reactive({ username: '', email: '', password: '', nickname: '', code: '' })
+const form = reactive({
+  username: '',
+  email: '',
+  password: '',
+  nickname: '',
+  code: '',
+  privacyConsent: false,
+})
 
 const emailVerification = ref(false)   // 서버 메일 설정 여부 — 가입 시 인증 코드 요구
 const codeSending = ref(false)
@@ -138,6 +143,7 @@ function switchMode(m) {
   codeSent.value = false
   form.code = ''
   form.password = ''
+  form.privacyConsent = false
 }
 
 async function sendCode(purpose) {
@@ -186,9 +192,21 @@ async function submit() {
   try {
     if (mode.value === 'login') {
       await userStore.login(form.email, form.password)
-      router.push('/lobby')
+      const plaza = await roomStore.assignPlaza()
+      router.push(`/plaza/${plaza.id}`)
     } else {
-      await userStore.register(form.username, form.email, form.password, form.nickname, form.code)
+      if (!form.privacyConsent) {
+        error.value = '개인정보 수집 및 이용에 동의해주세요.'
+        return
+      }
+      await userStore.register(
+        form.username,
+        form.email,
+        form.password,
+        form.nickname,
+        form.code,
+        form.privacyConsent,
+      )
       userStore.logout()
       success.value = '회원가입 완료! 로그인해주세요.'
       mode.value = 'login'
@@ -196,6 +214,7 @@ async function submit() {
       form.nickname = ''
       form.password = ''
       form.code = ''
+      form.privacyConsent = false
       codeSent.value = false
     }
   } catch (e) {
@@ -207,6 +226,43 @@ async function submit() {
 </script>
 
 <style scoped>
+/* ── 회원가입 필수 동의 ── */
+.privacy-consent {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 4px 0 14px;
+  padding: 12px 14px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.45);
+  color: #e2e8f0;
+  cursor: pointer;
+}
+
+.privacy-consent input {
+  width: 17px;
+  height: 17px;
+  margin-top: 2px;
+  accent-color: #38bdf8;
+  flex: 0 0 auto;
+}
+
+.privacy-consent span {
+  display: grid;
+  gap: 4px;
+  line-height: 1.35;
+}
+
+.privacy-consent strong {
+  font-size: 0.82rem;
+}
+
+.privacy-consent small {
+  color: #94a3b8;
+  font-size: 0.72rem;
+}
+
 /* ── 배경 ── */
 .login-container {
   position: relative;
@@ -215,7 +271,7 @@ async function submit() {
   justify-content: center;
   height: 100vh;
   height: var(--app-vh, 100dvh);
-  background: #0d0d1a;
+  background: #0b1118;
   overflow: hidden;
 }
 
@@ -229,7 +285,7 @@ async function submit() {
 }
 .bg-orb--1 {
   width: 400px; height: 400px;
-  background: #7c3aed;
+  background: #38bdf8;
   top: -100px; left: -100px;
   animation-delay: 0s;
 }
@@ -241,7 +297,7 @@ async function submit() {
 }
 .bg-orb--3 {
   width: 280px; height: 280px;
-  background: #ec4899;
+  background: #64748b;
   bottom: 20%; left: 10%;
   animation-delay: -5s;
 }
@@ -273,7 +329,7 @@ async function submit() {
   color: #fff;
   z-index: 1;
   box-shadow:
-    0 0 0 1px rgba(124, 58, 237, 0.2),
+    0 0 0 1px rgba(56, 189, 248, 0.2),
     0 24px 64px rgba(0, 0, 0, 0.5);
 }
 
@@ -282,7 +338,7 @@ async function submit() {
   position: absolute;
   inset: -1px;
   border-radius: 21px;
-  background: linear-gradient(135deg, #7c3aed, #06b6d4, #ec4899, #7c3aed);
+  background: linear-gradient(135deg, #38bdf8, #67e8f9, #e2e8f0, #38bdf8);
   background-size: 300% 300%;
   animation: rgb-border 4s linear infinite;
   z-index: -1;
@@ -305,16 +361,12 @@ async function submit() {
   align-items: center;
   justify-content: center;
   gap: 10px;
-  margin-bottom: 6px;
-}
-.logo-icon {
-  font-size: 1.8rem;
-  filter: drop-shadow(0 0 8px #a78bfa);
+  margin-bottom: 28px;
 }
 .logo-text {
   font-size: 2rem;
   font-weight: 800;
-  background: linear-gradient(90deg, #a78bfa, #38bdf8, #f472b6);
+  background: linear-gradient(90deg, #e2e8f0, #7dd3fc, #38bdf8);
   background-size: 200% auto;
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
@@ -363,10 +415,10 @@ async function submit() {
   top: 4px; left: 4px;
   width: calc(50% - 4px);
   height: calc(100% - 8px);
-  background: linear-gradient(135deg, #7c3aed, #06b6d4);
+  background: linear-gradient(135deg, #38bdf8, #06b6d4);
   border-radius: 7px;
   transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1);
-  box-shadow: 0 0 16px rgba(124, 58, 237, 0.5);
+  box-shadow: 0 0 16px rgba(56, 189, 248, 0.5);
 }
 .tab-slider.right { transform: translateX(100%); }
 
@@ -386,7 +438,7 @@ form { display: flex; flex-direction: column; gap: 12px; }
 }
 .input-wrap input {
   width: 100%;
-  padding: 12px 12px 12px 40px;
+  padding: 12px;
   border: 1px solid rgba(255,255,255,0.08);
   border-radius: 10px;
   background: rgba(0,0,0,0.25);
@@ -397,9 +449,9 @@ form { display: flex; flex-direction: column; gap: 12px; }
 .input-wrap input::placeholder { color: rgba(255,255,255,0.3); }
 .input-wrap input:focus {
   outline: none;
-  border-color: #7c3aed;
-  box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.2), 0 0 16px rgba(124, 58, 237, 0.15);
-  background: rgba(124, 58, 237, 0.06);
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2), 0 0 16px rgba(56, 189, 248, 0.15);
+  background: rgba(56, 189, 248, 0.06);
 }
 
 /* ── 메시지 ── */
@@ -427,7 +479,7 @@ form { display: flex; flex-direction: column; gap: 12px; }
   padding: 13px;
   border: none;
   border-radius: 10px;
-  background: linear-gradient(135deg, #7c3aed 0%, #06b6d4 100%);
+  background: linear-gradient(135deg, #38bdf8 0%, #06b6d4 100%);
   background-size: 200% 200%;
   color: #fff;
   font-size: 1rem;
@@ -437,20 +489,20 @@ form { display: flex; flex-direction: column; gap: 12px; }
   overflow: hidden;
   transition: transform 0.15s, box-shadow 0.15s;
   letter-spacing: 0.03em;
-  box-shadow: 0 4px 24px rgba(124, 58, 237, 0.4);
+  box-shadow: 0 4px 24px rgba(56, 189, 248, 0.4);
 }
 .submit-btn::before {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(135deg, #06b6d4 0%, #ec4899 100%);
+  background: linear-gradient(135deg, #06b6d4 0%, #38bdf8 100%);
   opacity: 0;
   transition: opacity 0.3s;
 }
 .submit-btn:hover:not(:disabled)::before { opacity: 1; }
 .submit-btn:hover:not(:disabled) {
   transform: translateY(-1px);
-  box-shadow: 0 8px 32px rgba(124, 58, 237, 0.55);
+  box-shadow: 0 8px 32px rgba(56, 189, 248, 0.55);
 }
 .submit-btn:active:not(:disabled) { transform: translateY(0); }
 .submit-btn:disabled { opacity: 0.5; cursor: not-allowed; }
@@ -476,16 +528,16 @@ form { display: flex; flex-direction: column; gap: 12px; }
 /* ── 이메일 인증 / 비밀번호 찾기 ── */
 .forgot-title { color: #fff; font-weight: bold; text-align: center; margin-bottom: 14px; }
 .forgot-link { text-align: center; margin-top: 12px; }
-.forgot-link a { color: #a78bfa; font-size: 0.82rem; cursor: pointer; }
+.forgot-link a { color: #7dd3fc; font-size: 0.82rem; cursor: pointer; }
 .forgot-link a:hover { text-decoration: underline; }
 .code-row { display: flex; gap: 8px; align-items: stretch; }
 .code-row .code-input { flex: 1; }
 .code-btn {
   width: 100%;
-  background: #16213e;
-  border: 1px solid #7c3aed;
+  background: #111a24;
+  border: 1px solid #38bdf8;
   border-radius: 10px;
-  color: #a78bfa;
+  color: #7dd3fc;
   padding: 10px;
   cursor: pointer;
   font-size: 0.85rem;
@@ -493,5 +545,5 @@ form { display: flex; flex-direction: column; gap: 12px; }
 }
 .code-btn.inline { width: auto; padding: 0 12px; margin-bottom: 12px; white-space: nowrap; }
 .code-btn:disabled { opacity: 0.5; cursor: default; }
-.code-btn:hover:not(:disabled) { background: #1f2b4d; }
+.code-btn:hover:not(:disabled) { background: #203342; }
 </style>

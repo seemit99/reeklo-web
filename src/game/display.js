@@ -14,6 +14,6 @@ export const IS_MOBILE = (typeof window !== 'undefined') &&
   (window.matchMedia?.('(pointer: coarse)').matches ||
    window.matchMedia?.('(max-width: 820px)').matches ||
    'ontouchstart' in window)
-export const ZOOM_DEFAULT = IS_MOBILE ? 1.1 : 3.3
+export const ZOOM_DEFAULT = IS_MOBILE ? 1.0 : 1.8
 // 모바일에서 저장된 줌은 이 값으로 상한을 둔다 (과거 데스크톱 배율이 남아 너무 가깝던 문제)
 export const ZOOM_MOBILE_MAX = 1.4

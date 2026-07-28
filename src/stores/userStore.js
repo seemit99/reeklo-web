@@ -41,8 +41,22 @@ export const useUserStore = defineStore('user', () => {
     try { await fetchMe() } catch (e) { console.warn('fetchMe 실패 (로그인은 성공):', e) }
   }
 
-  async function register(username, email, password, nickname, emailCode = undefined) {
-    const res = await api.post('/api/auth/register', { username, email, password, nickname, emailCode })
+  async function register(
+    username,
+    email,
+    password,
+    nickname,
+    emailCode = undefined,
+    privacyConsent = false,
+  ) {
+    const res = await api.post('/api/auth/register', {
+      username,
+      email,
+      password,
+      nickname,
+      emailCode,
+      privacyConsentYn: privacyConsent ? 'Y' : 'N',
+    })
     setToken(res.data.data.accessToken)
     try { await fetchMe() } catch (e) { console.warn('fetchMe 실패 (회원가입은 성공):', e) }
   }

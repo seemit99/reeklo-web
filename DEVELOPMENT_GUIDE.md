@@ -30,7 +30,7 @@ PlazaView
 - API 서버(기본 주소 `http://localhost:8080`)
 
 ```powershell
-cd C:\reeklo-wep
+cd C:\reeklo-web
 npm install
 npm run dev
 ```

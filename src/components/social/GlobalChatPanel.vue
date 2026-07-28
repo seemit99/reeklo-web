@@ -92,7 +92,7 @@ header { display:flex; justify-content:space-between; padding:9px 12px; backgrou
 .message { margin:3px 0; overflow-wrap:anywhere; }
 .message b { margin-right:6px; color:#f0a35e; }
 .message.mine b { color:#7dd3fc; }
-.channel { margin-right:5px; color:#8b9dcc; font-size:11px; }
+.channel { margin-right:5px; color:#94a3b8; font-size:11px; }
 .whisper .channel { color:#f472b6; }.guild .channel { color:#facc15; }.friends .channel { color:#34d399; }.system { color:#fca5a5; }
 form { display:flex; border-top:1px solid rgba(255,255,255,.14); }
 select,input,button { border:0; color:#fff; background:rgba(17,26,36,.7); padding:9px; outline:none; }

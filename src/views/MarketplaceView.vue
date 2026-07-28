@@ -1,7 +1,6 @@
 <template>
   <div class="market">
     <header class="header">
-      <button @click="$router.back()">← 뒤로</button>
       <h2>🛍️ 마켓플레이스</h2>
       <span class="coin">🪙 {{ coin }}</span>
     </header>
@@ -111,7 +110,7 @@ async function buy(p) {
 <style scoped>
 .market {
   min-height: var(--app-vh, 100dvh);
-  background: #1a1a2e;
+  background: #0b1118;
   color: #fff;
   padding: 20px;
 }
@@ -123,12 +122,12 @@ async function buy(p) {
   margin: 0 auto 16px;
 }
 .header button {
-  background: #16213e; border: 1px solid #444; border-radius: 8px;
+  background: #111a24; border: 1px solid #444; border-radius: 8px;
   color: #ccc; padding: 7px 14px; cursor: pointer;
 }
 .header h2 { font-size: 1.2rem; flex: 1; }
 .coin {
-  background: #0f3460; border: 1px solid #7c3aed; border-radius: 8px;
+  background: #172634; border: 1px solid #38bdf8; border-radius: 8px;
   padding: 6px 14px; color: #ffd76a; font-weight: bold;
 }
 .tabs {
@@ -136,43 +135,58 @@ async function buy(p) {
   display: flex; flex-wrap: wrap; gap: 6px;
 }
 .tabs button {
-  background: #16213e; border: 1px solid #333; border-radius: 16px;
+  background: #111a24; border: 1px solid #333; border-radius: 16px;
   color: #999; padding: 6px 14px; cursor: pointer; font-size: 0.85rem;
 }
-.tabs button.active { background: #7c3aed; border-color: #7c3aed; color: #fff; }
+.tabs button.active { background: #38bdf8; border-color: #38bdf8; color: #fff; }
 .message {
   max-width: 900px; margin: 0 auto 12px;
-  color: #a78bfa; font-size: 0.88rem; text-align: center;
+  color: #7dd3fc; font-size: 0.88rem; text-align: center;
 }
 .grid {
   max-width: 900px; margin: 0 auto;
   display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px;
 }
 .card {
-  background: #16213e; border: 1px solid #2a2a4a; border-radius: 12px;
+  background: #111a24; border: 1px solid #24313d; border-radius: 12px;
   padding: 10px; display: flex; flex-direction: column; gap: 8px;
 }
 .thumb {
   position: relative;
-  background: repeating-conic-gradient(#222 0% 25%, #2a2a3e 0% 50%) 50% / 16px 16px;
+  background: repeating-conic-gradient(#202a31 0% 25%, #29343c 0% 50%) 50% / 16px 16px;
   border-radius: 8px; aspect-ratio: 3/4; overflow: hidden;
   display: flex; align-items: center; justify-content: center;
 }
 .thumb img { width: 100%; height: 100%; object-fit: contain; }
 .type-tag {
   position: absolute; top: 6px; left: 6px;
-  background: rgba(0,0,0,0.6); color: #a78bfa;
+  background: rgba(0,0,0,0.6); color: #7dd3fc;
   font-size: 0.7rem; padding: 2px 7px; border-radius: 8px;
 }
 .info { display: flex; justify-content: space-between; align-items: center; }
 .name { font-size: 0.88rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .meta { color: #777; font-size: 0.72rem; flex-shrink: 0; }
 .buy {
-  background: #7c3aed; border: none; border-radius: 8px;
+  background: #38bdf8; border: none; border-radius: 8px;
   color: #fff; padding: 9px; cursor: pointer; font-size: 0.85rem; font-weight: 600;
 }
-.buy:hover:not(:disabled) { background: #6d28d9; }
-.buy:disabled { background: #2a2a4a; color: #777; cursor: default; }
-.buy.owned { background: #0f3460; color: #22c55e; }
+.buy:hover:not(:disabled) { background: #0284c7; }
+.buy:disabled { background: #24313d; color: #777; cursor: default; }
+.buy.owned { background: #172634; color: #22c55e; }
 .empty { text-align: center; color: #555; margin-top: 60px; }
+
+.market {
+  background:
+    radial-gradient(circle at 15% 5%, rgba(56,189,248,.13), transparent 30%),
+    radial-gradient(circle at 90% 90%, rgba(148,163,184,.09), transparent 32%),
+    #0b1118;
+}
+.header button, .coin, .tabs button, .card {
+  background: rgba(17,26,36,.66);
+  border-color: rgba(255,255,255,.16);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 14px 36px rgba(0,0,0,.18);
+  backdrop-filter: blur(16px) saturate(130%);
+  -webkit-backdrop-filter: blur(16px) saturate(130%);
+}
+.tabs button.active { background: rgba(14,165,233,.88); border-color: #38bdf8; }
 </style>

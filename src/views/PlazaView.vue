@@ -91,115 +91,6 @@
       >{{ e.emoji }}</button>
     </div>
 
-    <!-- HUD -->
-    <div class="hud">
-      <button @click="goLobby">← 나가기</button>
-      <span class="plaza-name">{{ roomStore.currentPlaza?.name }}</span>
-      <span class="user-count">👤 {{ onlineCount }}명</span>
-      <button v-if="canDecorate" class="decor-btn" :class="{ active: decorMode }" @click="toggleDecor">
-        🛠️ {{ decorMode ? '꾸미기 종료' : '꾸미기' }}
-      </button>
-      <button class="settings-btn" title="화면 설정" @click="showSettings = !showSettings">⚙️</button>
-    </div>
-
-    <!-- 광장 꾸미기 툴바 -->
-    <div v-if="decorMode" class="decor-toolbar">
-      <div class="decor-palette">
-        <button v-for="it in DECOR_ITEMS" :key="it.key" :title="it.label" @click="addDecor(it.key)">
-          {{ it.emoji }}
-        </button>
-      </div>
-      <div class="decor-controls">
-        <template v-if="decorSelected">
-          <span class="hint">선택됨 —</span>
-          <button @click="phaserRef.scaleSelectedDecoration(0.15)">크게 ＋</button>
-          <button @click="phaserRef.scaleSelectedDecoration(-0.15)">작게 －</button>
-          <button @click="phaserRef.flipSelectedDecoration()">⇄ 반전</button>
-          <button class="danger" @click="removeDecor">🗑 삭제</button>
-        </template>
-        <span v-else class="hint">가구를 골라 배치하고, 드래그로 옮기세요</span>
-        <span class="spacer" />
-        <button class="save" @click="saveDecor">💾 저장</button>
-      </div>
-    </div>
-
-    <!-- 화면 설정 패널 (줌은 마우스 휠로도 조절 가능) -->
-    <div v-if="showSettings" class="settings-panel">
-      <div class="settings-header">
-        <h4>화면 설정</h4>
-        <button @click="showSettings = false">✕</button>
-      </div>
-      <label class="zoom-label">
-        화면 크기 <span class="zoom-value">{{ Math.round(zoomLevel * 100) }}%</span>
-      </label>
-      <div class="zoom-row">
-        <button class="zoom-step" @click="stepZoom(-0.1)">−</button>
-        <input
-          type="range"
-          :min="ZOOM_MIN" :max="ZOOM_MAX" step="0.05"
-          v-model.number="zoomLevel"
-          @input="applyZoom"
-        />
-        <button class="zoom-step" @click="stepZoom(0.1)">+</button>
-      </div>
-      <button class="zoom-reset" @click="resetZoom">기본값 ({{ Math.round(ZOOM_DEFAULT * 100) }}%)</button>
-      <p class="zoom-hint">광장에서 마우스 휠로도 조절돼요</p>
-      <button class="zoom-reset" @click="goSettings">⚙️ 전체 설정 열기</button>
-    </div>
-
-    <!-- 방 목록 패널 -->
-    <transition name="slide">
-      <div v-if="showRooms" class="room-panel">
-        <div class="room-panel-header">
-          <h3>방 목록</h3>
-          <button @click="showRooms = false">✕</button>
-        </div>
-        <div class="room-list">
-          <div
-            v-for="room in roomStore.rooms"
-            :key="room.id"
-            class="room-card"
-            @click="enterRoom(room)"
-          >
-            <span class="room-title">{{ room.title }}</span>
-            <span class="room-info">{{ room.currentUsers }}/{{ room.maxUsers }} {{ room.isPrivate ? '🔒' : '' }}</span>
-          </div>
-          <p v-if="!roomStore.rooms.length" class="empty">방이 없습니다.</p>
-        </div>
-        <button class="create-btn" @click="showCreateRoom = true">+ 방 만들기</button>
-      </div>
-    </transition>
-
-    <!-- 방 생성 모달 -->
-    <div v-if="showCreateRoom" class="modal-overlay" @click.self="showCreateRoom = false">
-      <div class="modal">
-        <h3>방 만들기</h3>
-        <input v-model="newRoom.title" placeholder="방 제목" />
-        <select v-model="newRoom.roomType">
-          <option value="GENERAL">일반</option>
-          <option value="PARTY">파티 모집</option>
-          <option value="PERSONAL">개인 방</option>
-        </select>
-        <label>
-          <input type="checkbox" v-model="newRoom.isPrivate" /> 비밀방
-        </label>
-        <input v-if="newRoom.isPrivate" v-model="newRoom.password" placeholder="비밀번호" />
-        <div class="modal-actions">
-          <button @click="showCreateRoom = false">취소</button>
-          <button class="primary" @click="createRoom">생성</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- HUD 방 버튼 -->
-    <div class="room-toggle-btn" @click="toggleRooms">
-      🚪 방 목록 {{ roomStore.rooms.length > 0 ? `(${roomStore.rooms.length})` : '' }}
-    </div>
-
-    <!-- 연결 상태 표시 -->
-    <div class="connection-status" :class="{ connected: socketStore.connected }">
-      {{ socketStore.connected ? '● 연결됨' : '○ 연결 중...' }}
-    </div>
   </div>
 </template>
 
@@ -238,9 +129,15 @@ const userParts   = ref(new Map())  // userId → parts[]
 const userLayers  = ref(new Map())  // userId → layerOrder[]
 const userRigs    = ref(new Map())  // userId → rigPivots {HEAD:{x,y},...}
 const onlineCount = computed(() => onlineUsers.value.size + 1)  // +나
+watch(onlineCount, (count) => {
+  roomStore.currentPresenceCount = count
+  if (roomStore.currentPlaza && String(roomStore.currentPlaza.id) === String(plazaId)) {
+    roomStore.currentPlaza.currentUsers = count
+  }
+  const listed = roomStore.plazas.find(plaza => String(plaza.id) === String(plazaId))
+  if (listed) listed.currentUsers = count
+}, { immediate: true })
 
-const showRooms      = ref(false)
-const showCreateRoom = ref(false)
 const showSettings   = ref(false)
 
 // ── 친구/설정/우클릭 메뉴 ──────────────────────────────
@@ -367,7 +264,7 @@ function sendEmote(key) {
 }
 
 function goSettings() {
-  router.push('/settings')
+  router.push({ name: 'Plaza', params: { id: plazaId }, query: { panel: 'settings' } })
 }
 
 // ── 개인 광장 꾸미기 ──────────────────────────────────
@@ -416,6 +313,11 @@ watch(() => settingsStore.settings.showNicknames, (v) => {
 
 // 화면 줌 — 저장된 값 복원 (슬라이더/휠 어느 쪽으로 바꿔도 동기화·저장됨)
 let savedZoom = parseFloat(localStorage.getItem('plazaZoom'))
+if (localStorage.getItem('plazaZoomVersion') !== '2') {
+  savedZoom = ZOOM_DEFAULT
+  localStorage.setItem('plazaZoom', String(ZOOM_DEFAULT))
+  localStorage.setItem('plazaZoomVersion', '2')
+}
 // 모바일: 저장값이 있어도 모바일 상한으로 캡 (과거 데스크톱 배율이 남아 너무 가깝던 문제)
 if (IS_MOBILE && isFinite(savedZoom)) savedZoom = Math.min(savedZoom, ZOOM_MOBILE_MAX)
 const zoomLevel = ref(isFinite(savedZoom) ? savedZoom : ZOOM_DEFAULT)
@@ -436,8 +338,6 @@ function onZoomChange(z) {
   zoomLevel.value = Math.round(z * 100) / 100
   localStorage.setItem('plazaZoom', String(zoomLevel.value))
 }
-const newRoom = ref({ title: '', roomType: 'GENERAL', isPrivate: false, password: '' })
-
 let positionSub = null
 let chatSub     = null
 let userJoinSub = null
@@ -480,14 +380,37 @@ onMounted(async () => {
     await userStore.fetchMe().catch(() => {})
   }
   await roomStore.fetchPlaza(plazaId)
+  roomStore.updatePlazaLoading(
+    '광장 연결을 준비하는 중',
+    38,
+    roomStore.currentPlaza?.name ?? '',
+  )
+  if (roomStore.currentPlaza?.isPrivate && !sessionStorage.getItem(`plazaAccess:${plazaId}`)) {
+    const password = window.prompt('비밀 광장 입장 비밀번호를 입력해 주세요.')
+    if (password == null) {
+      const fallback = await roomStore.assignPlaza()
+      router.replace(`/plaza/${fallback.id}`)
+      return
+    }
+    try {
+      await roomStore.requestPlazaAccess(plazaId, password)
+    } catch (error) {
+      alert(error.response?.data?.message ?? '광장 비밀번호가 올바르지 않습니다.')
+      const fallback = await roomStore.assignPlaza()
+      router.replace(`/plaza/${fallback.id}`)
+      return
+    }
+  }
   myGuildName.value = (await api.get('/api/guilds/me').catch(() => null))?.data?.data?.name ?? ''
   // 캐릭터 preset + 파츠 사전 로드
   await Promise.all([
     characterStore.fetchParts(),
     characterStore.fetchPreset()
   ]).catch(() => {})
+  roomStore.updatePlazaLoading('캐릭터를 준비하는 중', 68)
   // 소켓은 App.vue가 전역으로 관리 — 여기선 연결 보장만 (새로 connect하면 친구/귓속말 리스너가 끊김)
   socketStore.ensureConnected()
+  roomStore.updatePlazaLoading('실시간 연결을 확인하는 중', 84)
   socketStore.client?.on('social:chat', onSocialChatBubble)
   offReconnect = socketStore.onReconnect(recoverConnection)
   document.addEventListener('visibilitychange', onVisibilityChange)
@@ -625,7 +548,8 @@ function subscribeAll() {
     nickname:   userStore.user?.nickname,
     parts:      getMyEquippedParts(),
     layerOrder: [...characterStore.layerOrder],
-    rigPivots:  serializeRigPivots(characterStore.rigPivots)
+    rigPivots:  serializeRigPivots(characterStore.rigPivots),
+    accessToken: sessionStorage.getItem(`plazaAccess:${id}`) ?? undefined,
   })
 }
 
@@ -664,6 +588,7 @@ function onSceneReady() {
     phaserRef.value?.setNicknamesVisible(settingsStore.settings.showNicknames)
     // 광장 꾸미기 배치 렌더 (방문자도 보임)
     phaserRef.value?.loadDecorations(roomStore.currentPlaza?.decorations || [])
+    roomStore.finishPlazaLoading()
   }, 300)
 }
 
@@ -681,34 +606,6 @@ function onProximityLeave(userId) {
   webrtcService.disconnect(userId)
 }
 
-async function toggleRooms() {
-  showRooms.value = !showRooms.value
-  if (showRooms.value) await roomStore.fetchRooms(plazaId)
-}
-
-async function createRoom() {
-  if (!newRoom.value.title.trim()) return
-  const room = await roomStore.createRoom(plazaId, { ...newRoom.value })
-  showCreateRoom.value = false
-  newRoom.value = { title: '', roomType: 'GENERAL', isPrivate: false, password: '' }
-  await roomStore.fetchRooms(plazaId)
-  await enterRoom(room)
-}
-
-async function enterRoom(room) {
-  await roomStore.joinRoom(room.id, null)
-  router.push(`/room/${room.id}`)
-}
-
-async function goLobby() {
-  // 인원수 카운터 정리는 실패해도 나가기를 막으면 안 됨 (퇴장 알림은 onUnmounted의 WS leave가 담당)
-  try {
-    await roomStore.leavePlaza(plazaId)
-  } catch (e) {
-    console.warn('[Plaza] leavePlaza 실패 (무시하고 이동):', e)
-  }
-  router.push('/lobby')
-}
 </script>
 
 <style scoped>
@@ -718,7 +615,7 @@ async function goLobby() {
   height: 100vh;
   height: var(--app-vh, 100dvh); /* 모바일: 실제 보이는 높이, Electron: 타이틀바 제외 */
   overflow: hidden;
-  background: #1a1a2e;
+  background: #0b1118;
 }
 
 .hud {
@@ -734,14 +631,14 @@ async function goLobby() {
 }
 .hud button {
   padding: 6px 14px;
-  background: #7c3aed;
+  background: #38bdf8;
   border: none;
   border-radius: 6px;
   color: #fff;
   cursor: pointer;
   font-size: 14px;
 }
-.hud button:hover { background: #6d28d9; }
+.hud button:hover { background: #0284c7; }
 .plaza-name {
   color: #fff;
   font-weight: bold;
@@ -749,7 +646,7 @@ async function goLobby() {
 }
 .user-count {
   margin-left: auto;
-  color: #a78bfa;
+  color: #7dd3fc;
   font-size: 14px;
 }
 
@@ -757,7 +654,7 @@ async function goLobby() {
 .ctx-menu {
   position: fixed;
   z-index: 150;
-  background: #16213e;
+  background: #111a24;
   border: 1px solid #444;
   border-radius: 10px;
   padding: 6px;
@@ -767,7 +664,7 @@ async function goLobby() {
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
 }
 .ctx-title {
-  color: #a78bfa;
+  color: #7dd3fc;
   font-weight: bold;
   font-size: 0.85rem;
   padding: 6px 10px;
@@ -784,7 +681,7 @@ async function goLobby() {
   cursor: pointer;
   font-size: 0.85rem;
 }
-.ctx-menu button:hover { background: #0f3460; }
+.ctx-menu button:hover { background: #172634; }
 .ctx-menu button.danger { color: #f87171; }
 .ctx-title .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #555; margin-right: 6px; }
 .ctx-title .dot.on { background: #22c55e; }
@@ -813,13 +710,13 @@ async function goLobby() {
   border-radius: 8px;
   transition: transform 0.1s, background 0.1s;
 }
-.emote-bar button:hover { background: #0f3460; transform: scale(1.2); }
+.emote-bar button:hover { background: #172634; transform: scale(1.2); }
 .emote-toggle { display: none; }
 
 /* 프로필 카드 */
 .profile-card {
   position: relative;
-  background: #16213e;
+  background: #111a24;
   border: 1px solid #333;
   border-radius: 16px;
   padding: 28px 24px 22px;
@@ -835,7 +732,7 @@ async function goLobby() {
   width: 72px; height: 72px;
   margin: 0 auto 12px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #7c3aed, #a78bfa);
+  background: linear-gradient(135deg, #38bdf8, #7dd3fc);
   display: flex; align-items: center; justify-content: center;
   font-size: 32px; font-weight: bold;
 }
@@ -843,29 +740,29 @@ async function goLobby() {
 .profile-username { color: #888; font-size: 0.82rem; margin-bottom: 10px; }
 .profile-username .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #555; margin: 0 4px 0 8px; }
 .profile-username .dot.on { background: #22c55e; }
-.profile-game { color: #a78bfa; font-size: 0.88rem; margin-bottom: 8px; }
+.profile-game { color: #7dd3fc; font-size: 0.88rem; margin-bottom: 8px; }
 .profile-bio {
   color: #ccc; font-size: 0.88rem; margin: 10px 0;
-  background: #0f3460; border-radius: 8px; padding: 12px; min-height: 40px;
+  background: #172634; border-radius: 8px; padding: 12px; min-height: 40px;
 }
 .profile-since { color: #666; font-size: 0.75rem; margin-bottom: 14px; }
 .profile-actions { display: flex; gap: 8px; }
 .profile-actions button {
   flex: 1;
-  background: #7c3aed; border: none; border-radius: 8px;
+  background: #38bdf8; border: none; border-radius: 8px;
   color: #fff; padding: 9px; cursor: pointer; font-size: 0.85rem;
 }
-.profile-actions button:hover { background: #6d28d9; }
+.profile-actions button:hover { background: #0284c7; }
 
 /* 신고 모달 */
 .report-modal { width: 340px; }
 .report-modal select, .report-modal textarea {
-  background: #0f3460; border: 1px solid #333; border-radius: 6px;
+  background: #172634; border: 1px solid #333; border-radius: 6px;
   color: #fff; padding: 9px 12px; outline: none; width: 100%; font-family: inherit;
 }
 
 .decor-btn {
-  background: #7c3aed; border: none; border-radius: 6px;
+  background: #38bdf8; border: none; border-radius: 6px;
   color: #fff; padding: 6px 12px; cursor: pointer; font-size: 13px;
 }
 .decor-btn.active { background: #ef4444; }
@@ -877,7 +774,7 @@ async function goLobby() {
   width: min(640px, 94vw);
   background: rgba(22, 33, 62, 0.95);
   backdrop-filter: blur(6px);
-  border: 1px solid #7c3aed;
+  border: 1px solid #38bdf8;
   border-radius: 12px;
   padding: 10px;
   z-index: 30;
@@ -888,19 +785,19 @@ async function goLobby() {
   max-height: 96px; overflow-y: auto;
 }
 .decor-palette button {
-  background: #0f3460; border: 1px solid #333; border-radius: 8px;
+  background: #172634; border: 1px solid #333; border-radius: 8px;
   font-size: 24px; padding: 4px 8px; cursor: pointer;
 }
-.decor-palette button:hover { border-color: #7c3aed; transform: scale(1.1); }
+.decor-palette button:hover { border-color: #38bdf8; transform: scale(1.1); }
 .decor-controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .decor-controls .hint { color: #999; font-size: 0.78rem; }
 .decor-controls .spacer { flex: 1; }
 .decor-controls button {
-  background: #0f3460; border: 1px solid #444; border-radius: 6px;
+  background: #172634; border: 1px solid #444; border-radius: 6px;
   color: #ccc; padding: 6px 10px; cursor: pointer; font-size: 0.8rem;
 }
 .decor-controls button.danger { color: #f87171; border-color: #7a3030; }
-.decor-controls button.save { background: #7c3aed; border-color: #7c3aed; color: #fff; }
+.decor-controls button.save { background: #38bdf8; border-color: #38bdf8; color: #fff; }
 
 .settings-btn {
   background: none !important;
@@ -916,7 +813,7 @@ async function goLobby() {
   top: 48px;
   right: 16px;
   width: 230px;
-  background: #16213e;
+  background: #111a24;
   border: 1px solid #333;
   border-radius: 10px;
   padding: 14px;
@@ -940,7 +837,7 @@ async function goLobby() {
   display: flex;
   justify-content: space-between;
 }
-.zoom-value { color: #a78bfa; font-weight: bold; }
+.zoom-value { color: #7dd3fc; font-weight: bold; }
 .zoom-row {
   display: flex;
   align-items: center;
@@ -948,11 +845,11 @@ async function goLobby() {
 }
 .zoom-row input[type='range'] {
   flex: 1;
-  accent-color: #7c3aed;
+  accent-color: #38bdf8;
 }
 .zoom-step {
   width: 26px; height: 26px;
-  background: #0f3460;
+  background: #172634;
   border: 1px solid #333;
   border-radius: 6px;
   color: #fff;
@@ -960,17 +857,17 @@ async function goLobby() {
   font-size: 14px;
   line-height: 1;
 }
-.zoom-step:hover { border-color: #7c3aed; }
+.zoom-step:hover { border-color: #38bdf8; }
 .zoom-reset {
   padding: 6px;
-  background: #0f3460;
+  background: #172634;
   border: 1px solid #333;
   border-radius: 6px;
-  color: #a78bfa;
+  color: #7dd3fc;
   cursor: pointer;
   font-size: 0.8rem;
 }
-.zoom-reset:hover { border-color: #7c3aed; }
+.zoom-reset:hover { border-color: #38bdf8; }
 .zoom-hint { color: #666; font-size: 0.75rem; text-align: center; }
 
 .connection-status {
@@ -987,8 +884,8 @@ async function goLobby() {
 .room-panel {
   position: absolute;
   right: 0; top: 0; bottom: 0;
-  width: 280px;
-  background: #16213e;
+  width: 340px;
+  background: #111a24;
   border-left: 1px solid #333;
   display: flex;
   flex-direction: column;
@@ -1006,25 +903,34 @@ async function goLobby() {
   background: none; border: none; color: #888; cursor: pointer; font-size: 1.2rem;
 }
 .room-list { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.room-filters { padding: 10px 12px; display: grid; gap: 7px; border-bottom: 1px solid #333; }
+.room-filters input, .room-filters select {
+  min-width: 0; padding: 7px 9px; color: #fff; background: #172634;
+  border: 1px solid #334155; border-radius: 6px;
+}
+.room-filters label { color: #cbd5e1; font-size: .8rem; }
+.room-filters button { padding: 7px; border: 0; border-radius: 6px; color: #fff; background: #0284c7; cursor: pointer; }
 .room-card {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background: #0f3460;
+  background: #172634;
   padding: 10px 14px;
   border-radius: 8px;
   cursor: pointer;
   border: 1px solid transparent;
   transition: border-color 0.2s;
 }
-.room-card:hover { border-color: #7c3aed; }
+.room-card:hover { border-color: #38bdf8; }
 .room-title { color: #fff; font-size: 0.9rem; }
+.room-category { margin-right: 6px; padding: 2px 5px; border-radius: 4px; color: #7dd3fc; background: #0ea5e933; font-size: .7rem; }
+.room-tags { margin-top: 5px; display: flex; gap: 5px; flex-wrap: wrap; color: #67e8f9; font-size: .7rem; }
 .room-info { color: #888; font-size: 0.8rem; }
 .empty { color: #555; text-align: center; margin-top: 20px; }
 .create-btn {
   margin: 12px;
   padding: 10px;
-  background: #7c3aed;
+  background: #38bdf8;
   border: none;
   border-radius: 8px;
   color: #fff;
@@ -1037,10 +943,10 @@ async function goLobby() {
   position: absolute;
   bottom: 80px;
   right: 16px;
-  background: #16213e;
-  border: 1px solid #7c3aed;
+  background: #111a24;
+  border: 1px solid #38bdf8;
   border-radius: 8px;
-  color: #a78bfa;
+  color: #7dd3fc;
   padding: 8px 14px;
   cursor: pointer;
   font-size: 0.85rem;
@@ -1058,7 +964,7 @@ async function goLobby() {
   z-index: 100;
 }
 .modal {
-  background: #16213e;
+  background: #111a24;
   border: 1px solid #333;
   border-radius: 12px;
   padding: 24px;
@@ -1069,7 +975,7 @@ async function goLobby() {
 }
 .modal h3 { color: #fff; margin-bottom: 4px; }
 .modal input, .modal select {
-  background: #0f3460;
+  background: #172634;
   border: 1px solid #333;
   border-radius: 6px;
   padding: 8px 12px;
@@ -1082,7 +988,7 @@ async function goLobby() {
   padding: 8px 16px; border: none; border-radius: 6px; cursor: pointer;
   background: #333; color: #fff;
 }
-.modal-actions button.primary { background: #7c3aed; }
+.modal-actions button.primary { background: #38bdf8; }
 
 /* 트랜지션 */
 .slide-enter-active, .slide-leave-active { transition: transform 0.25s ease; }
@@ -1100,7 +1006,7 @@ async function goLobby() {
     min-width: 0;
   }
   .user-count { font-size: 12px; white-space: nowrap; }
-  .room-panel { width: min(280px, 85vw); }
+  .room-panel { width: min(340px, 92vw); }
   .room-toggle-btn {
     bottom: auto;
     top: 48px;
@@ -1123,14 +1029,14 @@ async function goLobby() {
     transform: translateX(-50%);
     width: 50px;
     height: 50px;
-    border: 1px solid #7c3aed88;
+    border: 1px solid #38bdf888;
     border-radius: 50%;
-    background: #24164a;
+    background: #17212c;
     color: #fff;
     font-size: 23px;
     z-index: 230;
   }
-  .emote-toggle.active { background: #7c3aed; }
+  .emote-toggle.active { background: #38bdf8; }
   .emote-bar {
     display: none;
     position: absolute;
@@ -1144,7 +1050,7 @@ async function goLobby() {
     z-index: 235;
   }
   .emote-bar.mobile-open { display: grid; }
-  .emote-bar button { min-height: 48px; font-size: 24px; background: #0f3460; }
+  .emote-bar button { min-height: 48px; font-size: 24px; background: #172634; }
 }
 
 /* Bright map 위에서 사용하는 neutral glass UI */

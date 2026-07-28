@@ -1,7 +1,6 @@
 <template>
   <div class="settings-view">
     <div class="header">
-      <button @click="$router.back()">← 뒤로</button>
       <h2>설정</h2>
     </div>
 
@@ -173,7 +172,7 @@ async function changePassword() {
   height: var(--app-vh, 100dvh);
   overflow-y: auto;            /* 내용이 길면 내부 스크롤 (프로필/계정 섹션이 잘리던 문제) */
   -webkit-overflow-scrolling: touch;
-  background: #1a1a2e;
+  background: #0b1118;
   color: #fff;
   padding: 20px;
   padding-bottom: 80px;        /* 친구 FAB·하단 여백 확보 */
@@ -187,7 +186,7 @@ async function changePassword() {
   margin: 0 auto 20px;
 }
 .header button {
-  background: #16213e;
+  background: #111a24;
   border: 1px solid #444;
   border-radius: 8px;
   color: #ccc;
@@ -204,12 +203,12 @@ async function changePassword() {
   gap: 16px;
 }
 section {
-  background: #16213e;
-  border: 1px solid #2a2a4a;
+  background: #111a24;
+  border: 1px solid #24313d;
   border-radius: 12px;
   padding: 16px;
 }
-section h3 { font-size: 0.95rem; color: #a78bfa; margin-bottom: 12px; }
+section h3 { font-size: 0.95rem; color: #7dd3fc; margin-bottom: 12px; }
 .row {
   display: flex;
   align-items: center;
@@ -222,16 +221,16 @@ section h3 { font-size: 0.95rem; color: #a78bfa; margin-bottom: 12px; }
 .row.col { flex-direction: column; align-items: stretch; }
 .row.col span { margin-bottom: 6px; }
 .row textarea, .row input {
-  background: #0f3460; border: 1px solid #444; border-radius: 6px;
+  background: #172634; border: 1px solid #444; border-radius: 6px;
   color: #fff; padding: 8px 10px; outline: none; font-family: inherit; width: 100%;
 }
 .row input { max-width: 200px; }
 .row span { display: flex; flex-direction: column; gap: 2px; }
 .row small { color: #777; font-size: 0.75rem; }
-.row input[type='checkbox'] { width: 18px; height: 18px; accent-color: #7c3aed; cursor: pointer; }
-.row input[type='range'] { width: 160px; accent-color: #7c3aed; }
+.row input[type='checkbox'] { width: 18px; height: 18px; accent-color: #38bdf8; cursor: pointer; }
+.row input[type='range'] { width: 160px; accent-color: #38bdf8; }
 .row select {
-  background: #0f3460;
+  background: #172634;
   border: 1px solid #444;
   border-radius: 6px;
   color: #fff;
@@ -240,17 +239,17 @@ section h3 { font-size: 0.95rem; color: #a78bfa; margin-bottom: 12px; }
 }
 .hint { color: #666; font-size: 0.78rem; margin-top: 8px; }
 .btn {
-  background: #0f3460;
+  background: #172634;
   border: 1px solid #444;
   border-radius: 6px;
   color: #fff;
   padding: 6px 14px;
   cursor: pointer;
 }
-.btn.primary { background: #7c3aed; border-color: #7c3aed; }
+.btn.primary { background: #38bdf8; border-color: #38bdf8; }
 .pw-form { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
 .pw-form input {
-  background: #0f3460;
+  background: #172634;
   border: 1px solid #444;
   border-radius: 6px;
   color: #fff;
@@ -258,4 +257,22 @@ section h3 { font-size: 0.95rem; color: #a78bfa; margin-bottom: 12px; }
   outline: none;
 }
 .saved { text-align: center; color: #22c55e; font-size: 0.85rem; }
+
+.settings-view {
+  background:
+    radial-gradient(circle at 12% 5%, rgba(56,189,248,.13), transparent 30%),
+    radial-gradient(circle at 90% 90%, rgba(148,163,184,.09), transparent 34%),
+    #0b1118;
+}
+.header button, section {
+  background: rgba(17,26,36,.66);
+  border-color: rgba(255,255,255,.16);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 14px 38px rgba(0,0,0,.18);
+  backdrop-filter: blur(18px) saturate(130%);
+  -webkit-backdrop-filter: blur(18px) saturate(130%);
+}
+.row textarea, .row input, .row select, .pw-form input, .btn {
+  background: rgba(255,255,255,.07);
+  border-color: rgba(255,255,255,.14);
+}
 </style>

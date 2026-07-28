@@ -1,5 +1,6 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
 import { useUserStore } from '@/stores/userStore'
+import { useRoomStore } from '@/stores/roomStore'
 
 const routes = [
   {
@@ -60,12 +61,16 @@ const router = createRouter({
   routes
 })
 
-router.beforeEach((to) => {
+router.beforeEach(async (to) => {
   const userStore = useUserStore()
   if (to.meta.requiresAuth && !userStore.isLoggedIn) {
     // 만료/잘못된 토큰이 남아있으면 정리하고 로그인으로
     userStore.logout()
     return { name: 'Login' }
+  }
+  if (to.name === 'Lobby' && userStore.isLoggedIn) {
+    const plaza = await useRoomStore().assignPlaza()
+    return { name: 'Plaza', params: { id: plaza.id } }
   }
 })
 

@@ -7,12 +7,23 @@ export const useRoomStore = defineStore('room', () => {
   const currentPlaza = ref(null)
   const rooms = ref([])
   const currentRoom = ref(null)
+  const categories = ref([])
+  const currentPresenceCount = ref(null)
+  const plazaLoading = ref(false)
+  const plazaLoadingName = ref('')
+  const plazaLoadingMessage = ref('광장 정보를 불러오는 중')
+  const plazaLoadingProgress = ref(12)
+  let loadingSafetyTimer = null
 
   // ─── 광장 ───────────────────────────────────────────────────
 
-  async function fetchPlazas() {
-    const res = await api.get('/api/plazas')
+  async function fetchPlazas(filters = {}) {
+    const res = await api.get('/api/plazas', { params: filters })
     plazas.value = res.data.data
+    if (currentPlaza.value && currentPresenceCount.value != null) {
+      const current = plazas.value.find(plaza => String(plaza.id) === String(currentPlaza.value.id))
+      if (current) current.currentUsers = currentPresenceCount.value
+    }
   }
 
   async function fetchPlaza(id) {
@@ -27,12 +38,68 @@ export const useRoomStore = defineStore('room', () => {
   async function leavePlaza(id) {
     await api.post(`/api/plazas/${id}/leave`)
     currentPlaza.value = null
+    currentPresenceCount.value = null
+  }
+
+  async function assignPlaza() {
+    const res = await api.post('/api/plazas/assign')
+    currentPlaza.value = res.data.data
+    return currentPlaza.value
+  }
+
+  async function rememberPlaza(id) {
+    await api.post(`/api/plazas/${id}/remember`)
   }
 
   // ─── 방 ─────────────────────────────────────────────────────
 
-  async function fetchRooms(plazaId) {
-    const res = await api.get('/api/rooms', { params: { plazaId } })
+  async function fetchCategories() {
+    const res = await api.get('/api/plazas/categories/all')
+    categories.value = res.data.data
+  }
+
+  async function createPlaza(payload) {
+    const res = await api.post('/api/plazas', payload)
+    return res.data.data
+  }
+
+  async function requestPlazaAccess(id, password = undefined) {
+    const res = await api.post(`/api/plazas/${id}/access`, { password })
+    const accessToken = res.data.data.accessToken
+    sessionStorage.setItem(`plazaAccess:${id}`, accessToken)
+    return accessToken
+  }
+
+  function beginPlazaLoading(name = '') {
+    if (loadingSafetyTimer) clearTimeout(loadingSafetyTimer)
+    plazaLoadingName.value = name
+    plazaLoadingMessage.value = '광장 정보를 불러오는 중'
+    plazaLoadingProgress.value = 12
+    plazaLoading.value = true
+    loadingSafetyTimer = setTimeout(() => {
+      plazaLoading.value = false
+      loadingSafetyTimer = null
+    }, 15000)
+  }
+
+  function updatePlazaLoading(message, progress, name = undefined) {
+    if (name !== undefined) plazaLoadingName.value = name
+    plazaLoadingMessage.value = message
+    plazaLoadingProgress.value = Math.max(plazaLoadingProgress.value, progress)
+  }
+
+  function finishPlazaLoading() {
+    plazaLoadingMessage.value = '입장 완료'
+    plazaLoadingProgress.value = 100
+    setTimeout(() => {
+      plazaLoading.value = false
+      if (loadingSafetyTimer) clearTimeout(loadingSafetyTimer)
+      loadingSafetyTimer = null
+    }, 380)
+  }
+
+  async function fetchRooms(plazaId, filters = {}) {
+    const res = await api.get('/api/rooms', { params: { plazaId, ...filters } })
     rooms.value = res.data.data
   }
 
@@ -64,8 +131,10 @@ export const useRoomStore = defineStore('room', () => {
 
   return {
     plazas, currentPlaza,
-    rooms, currentRoom,
-    fetchPlazas, fetchPlaza, joinPlaza, leavePlaza,
-    fetchRooms, fetchRoom, createRoom, joinRoom, leaveRoom, deleteRoom
+    rooms, currentRoom, categories, currentPresenceCount,
+    plazaLoading, plazaLoadingName, plazaLoadingMessage, plazaLoadingProgress,
+    fetchPlazas, fetchPlaza, joinPlaza, leavePlaza, assignPlaza, rememberPlaza, createPlaza,
+    requestPlazaAccess, beginPlazaLoading, updatePlazaLoading, finishPlazaLoading,
+    fetchCategories, fetchRooms, fetchRoom, createRoom, joinRoom, leaveRoom, deleteRoom
   }
 })

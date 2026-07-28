@@ -2,6 +2,7 @@ import CharacterRig from './CharacterRig'
 import { TEXT_RESOLUTION } from './display'
 import { showEmoteAbove } from './emote'
 import { getDistanceAlpha } from './distanceFade'
+import ChatBubble from './ChatBubble'
 
 export default class OtherPlayer {
   constructor(scene, x, y, userId, nickname = '???', guildName = '') {
@@ -34,14 +35,7 @@ export default class OtherPlayer {
     }).setOrigin(0.5).setDepth(20).setVisible(!!this.guildName)
 
     // 채팅 말풍선 (항상 최상단)
-    this.bubbleText = scene.add.text(x, y - 62, '', {
-      fontSize: '13px',
-      color: '#ffffff',
-      backgroundColor: '#e67e22cc',
-      padding: { x: 8, y: 4 },
-      wordWrap: { width: 160 },
-      resolution: TEXT_RESOLUTION
-    }).setOrigin(0.5).setVisible(false).setDepth(21)
+    this.chatBubble = new ChatBubble(scene, x, y - 72, 21)
 
     this.bubbleTimer = null
     this._syncAttachments()
@@ -79,7 +73,7 @@ export default class OtherPlayer {
     const y = this.sprite.y
     this.nameTag.setPosition(x, y - 38)
     this.guildTag.setPosition(x, y + 42)
-    this.bubbleText.setPosition(x, y - 62)
+    this.chatBubble.setPosition(x, y - 72)
   }
 
   _syncDistanceFade() {
@@ -91,7 +85,7 @@ export default class OtherPlayer {
     this.rig.container.setAlpha(alpha)
     this.nameTag.setAlpha(alpha)
     this.guildTag.setAlpha(alpha)
-    this.bubbleText.setAlpha(alpha)
+    this.chatBubble.setAlpha(alpha)
   }
 
   setIdentity(nickname, guildName = '') {
@@ -102,10 +96,10 @@ export default class OtherPlayer {
   }
 
   showChat(message) {
-    this.bubbleText.setText(message).setVisible(true)
+    this.chatBubble.show(message)
     if (this.bubbleTimer) clearTimeout(this.bubbleTimer)
     this.bubbleTimer = setTimeout(() => {
-      this.bubbleText.setVisible(false)
+      this.chatBubble.hide()
     }, 4000)
   }
 
@@ -117,6 +111,6 @@ export default class OtherPlayer {
     this.rig.destroy()
     this.nameTag.destroy()
     this.guildTag.destroy()
-    this.bubbleText.destroy()
+    this.chatBubble.destroy()
   }
 }

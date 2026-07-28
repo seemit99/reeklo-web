@@ -5,13 +5,14 @@
 }
 
 body {
-  font-family: 'Segoe UI', system-ui, sans-serif;
+  font-family: var(--font-pixel);
   background: #0b1118;
   color: #ffffff;
   overflow: hidden;
 }
 
 :root {
+  --font-pixel: 'Galmuri11', 'Galmuri9', sans-serif;
   --color-primary: #38bdf8;
   --color-primary-hover: #0ea5e9;
   --color-bg: #0b1118;
@@ -29,7 +30,38 @@ button {
   font-family: inherit;
 }
 
-input, textarea {
+input, textarea, select {
   font-family: inherit;
   color: #fff;
+}
+
+/* 앱 전역 스크롤바 — 어두운 패널과 하늘색 포인트 UI에 맞춘다. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(56, 189, 248, 0.72) rgba(15, 23, 32, 0.72);
+}
+
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+*::-webkit-scrollbar-track {
+  background: rgba(15, 23, 32, 0.72);
+  border-left: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+*::-webkit-scrollbar-thumb {
+  min-height: 36px;
+  background: rgba(56, 189, 248, 0.68);
+  border: 2px solid rgba(15, 23, 32, 0.9);
+  border-radius: 999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: rgba(125, 211, 252, 0.9);
+}
+
+*::-webkit-scrollbar-corner {
+  background: rgba(15, 23, 32, 0.9);
 }
