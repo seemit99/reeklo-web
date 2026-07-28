@@ -2,14 +2,19 @@ name: CI → Opus Review → Deploy
 
 on:
   push:
-    branches: [develop, 'feature/**']
+    branches: [main, 'feature/**']
   pull_request:
-    branches: [develop]
+    branches: [main]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
 
 env:
   NODE_VERSION: '22'
   GCP_VM_IP: '34.64.244.91'
-  DEPLOY_PATH: '/home/jwpark429/reeklo-wep'
+  DEPLOY_PATH: '/var/www/reeklo'
 
 jobs:
   # ========== 1. 빌드 ==========
@@ -31,12 +36,6 @@ jobs:
         run: npm run build
         env:
           VITE_API_BASE_URL: https://reeklo.com
-
-      - name: Upload build artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: dist
-          path: dist/
 
   # ========== 2. Opus 코드 리뷰 (PR만) ==========
   opus-review:
@@ -88,17 +87,27 @@ jobs:
               body: `## 🤖 Opus Code Review\n\n${{ steps.review.outputs.REVIEW }}`
             })
 
-  # ========== 3. GCP 배포 (develop 브랜치 push) ==========
+  # ========== 3. GCP 배포 (main 브랜치 push) ==========
   deploy:
-    if: github.ref == 'refs/heads/develop' && github.event_name == 'push'
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     needs: build
     runs-on: ubuntu-latest
     steps:
-      - name: Download artifact
-        uses: actions/download-artifact@v4
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
-          name: dist
-          path: dist/
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build for production
+        run: npm run build
+        env:
+          VITE_API_BASE_URL: https://reeklo.com
 
       - name: Deploy to GCP
         env:
@@ -109,14 +118,34 @@ jobs:
           chmod 600 ~/.ssh/id_rsa
           ssh-keyscan -H ${{ env.GCP_VM_IP }} >> ~/.ssh/known_hosts 2>/dev/null
 
-          # dist 전송
-          rsync -avz --delete dist/ jwpark429@${{ env.GCP_VM_IP }}:${{ env.DEPLOY_PATH }}/dist/
+          # VM에 rsync가 없어 홈 디렉터리로 tar 전송 후 실제 Nginx 루트와 교체한다.
+          tar -C dist -czf - . | ssh jwpark429@${{ env.GCP_VM_IP }} "
+            set -eu
+            staging=\"\$HOME/reeklo-dist-upload\"
+            live='${{ env.DEPLOY_PATH }}'
+            next=\"\${live}-next\"
+            previous=\"\${live}-previous\"
+            rm -rf \"\$staging\"
+            mkdir -p \"\$staging\"
+            tar -xzf - -C \"\$staging\"
+            sudo rm -rf \"\$next\" \"\$previous\"
+            sudo cp -a \"\$staging\" \"\$next\"
+            if [ -d \"\$live\" ]; then sudo mv \"\$live\" \"\$previous\"; fi
+            sudo mv \"\$next\" \"\$live\"
+            sudo rm -rf \"\$previous\"
+            rm -rf \"\$staging\"
+          "
 
           # Nginx 리로드
           ssh jwpark429@${{ env.GCP_VM_IP }} << 'DEPLOY'
             sudo nginx -t && sudo systemctl reload nginx
             echo "✅ Frontend deploy success"
           DEPLOY
+
+          # Nginx가 방금 빌드한 파일을 실제 도메인에서 제공하는지 확인한다.
+          EXPECTED_ASSET=$(grep -o 'assets/index-[^" ]*\.js' dist/index.html | head -1)
+          LIVE_HTML=$(curl -fsSL -H 'Cache-Control: no-cache' "https://reeklo.com/?deploy=${GITHUB_SHA}")
+          echo "$LIVE_HTML" | grep -Fq "$EXPECTED_ASSET"
 
       - name: Notify Slack
         if: always()
