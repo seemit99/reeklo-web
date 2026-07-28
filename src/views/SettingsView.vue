@@ -97,6 +97,39 @@
           <button class="btn primary" @click="changePassword">변경하기</button>
           <p v-if="pwMessage" class="hint">{{ pwMessage }}</p>
         </div>
+        <div class="row">
+          <span>
+            비밀번호 찾기 질문
+            <small>{{ recoveryStatus.configured ? recoveryStatus.question : '아직 설정되지 않았습니다.' }}</small>
+          </span>
+          <button class="btn" @click="showRecoveryForm = !showRecoveryForm">
+            {{ recoveryStatus.configured ? '변경' : '설정' }}
+          </button>
+        </div>
+        <div v-if="showRecoveryForm" class="pw-form">
+          <input
+            v-model="recoveryForm.currentPassword"
+            type="password"
+            placeholder="현재 비밀번호"
+            autocomplete="current-password"
+          />
+          <select v-model="recoveryForm.question" aria-label="비밀번호 찾기 질문">
+            <option v-for="question in RECOVERY_QUESTIONS" :key="question" :value="question">
+              {{ question }}
+            </option>
+          </select>
+          <input
+            v-model="recoveryForm.answer"
+            type="password"
+            placeholder="질문의 답변"
+            autocomplete="off"
+            minlength="2"
+            maxlength="100"
+          />
+          <button class="btn primary" @click="saveRecoveryQuestion">질문 저장</button>
+          <p class="hint">답변은 원문이 아닌 해시로 저장되며, 비밀번호를 잊었을 때 사용합니다.</p>
+          <p v-if="recoveryMessage" class="hint">{{ recoveryMessage }}</p>
+        </div>
       </section>
 
       <p v-if="saved" class="saved">✓ 저장됨 (모든 설정은 계정에 저장돼요)</p>
@@ -109,6 +142,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import api from '@/services/api'
 import { useSettingsStore } from '@/stores/settingsStore'
 import { useUserStore } from '@/stores/userStore'
+import { RECOVERY_QUESTIONS } from '@/constants/recoveryQuestions'
 
 const settingsStore = useSettingsStore()
 const userStore = useUserStore()
@@ -124,6 +158,11 @@ onMounted(async () => {
     profileForm.bio = res.data.data.bio ?? ''
     profileForm.mainGame = res.data.data.mainGame ?? ''
   } catch { /* 무시 */ }
+  try {
+    const res = await api.get('/api/auth/password/recovery-question')
+    recoveryStatus.value = res.data.data
+    if (res.data.data?.question) recoveryForm.question = res.data.data.question
+  } catch { /* 이전 서버에서는 설정 상태를 표시하지 않는다. */ }
 })
 async function saveProfile() {
   try {
@@ -141,6 +180,14 @@ async function saveProfile() {
 const showPwChange = ref(false)
 const pw = ref({ current: '', next: '', confirm: '' })
 const pwMessage = ref('')
+const showRecoveryForm = ref(false)
+const recoveryStatus = ref({ configured: false, question: null })
+const recoveryForm = reactive({
+  currentPassword: '',
+  question: RECOVERY_QUESTIONS[0],
+  answer: '',
+})
+const recoveryMessage = ref('')
 
 async function set(key, value) {
   await settingsStore.update({ [key]: value })
@@ -163,6 +210,27 @@ async function changePassword() {
     pw.value = { current: '', next: '', confirm: '' }
   } catch (e) {
     pwMessage.value = e.response?.data?.message ?? '변경에 실패했습니다.'
+  }
+}
+
+async function saveRecoveryQuestion() {
+  recoveryMessage.value = ''
+  if (!recoveryForm.currentPassword || recoveryForm.answer.trim().length < 2) {
+    recoveryMessage.value = '현재 비밀번호와 2자 이상의 답변을 입력해주세요.'
+    return
+  }
+  try {
+    const res = await api.post('/api/auth/password/recovery-question', {
+      currentPassword: recoveryForm.currentPassword,
+      recoveryQuestion: recoveryForm.question,
+      recoveryAnswer: recoveryForm.answer,
+    })
+    recoveryMessage.value = res.data.message
+    recoveryStatus.value = { configured: true, question: recoveryForm.question }
+    recoveryForm.currentPassword = ''
+    recoveryForm.answer = ''
+  } catch (e) {
+    recoveryMessage.value = e.response?.data?.message ?? '질문 저장에 실패했습니다.'
   }
 }
 </script>
@@ -248,7 +316,8 @@ section h3 { font-size: 0.95rem; color: #7dd3fc; margin-bottom: 12px; }
 }
 .btn.primary { background: #38bdf8; border-color: #38bdf8; }
 .pw-form { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
-.pw-form input {
+.pw-form input,
+.pw-form select {
   background: #172634;
   border: 1px solid #444;
   border-radius: 6px;
@@ -271,7 +340,7 @@ section h3 { font-size: 0.95rem; color: #7dd3fc; margin-bottom: 12px; }
   backdrop-filter: blur(18px) saturate(130%);
   -webkit-backdrop-filter: blur(18px) saturate(130%);
 }
-.row textarea, .row input, .row select, .pw-form input, .btn {
+.row textarea, .row input, .row select, .pw-form input, .pw-form select, .btn {
   background: rgba(255,255,255,.07);
   border-color: rgba(255,255,255,.14);
 }

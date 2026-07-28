@@ -53,6 +53,12 @@ const routes = [
     name: 'Guilds',
     component: () => import('@/views/GuildView.vue'),
     meta: { requiresAuth: true }
+  },
+  {
+    path: '/admin',
+    name: 'Admin',
+    component: () => import('@/views/AdminView.vue'),
+    meta: { requiresAuth: true, requiresAdmin: true }
   }
 ]
 
@@ -67,6 +73,10 @@ router.beforeEach(async (to) => {
     // 만료/잘못된 토큰이 남아있으면 정리하고 로그인으로
     userStore.logout()
     return { name: 'Login' }
+  }
+  if (to.meta.requiresAdmin) {
+    if (!userStore.user) await userStore.fetchMe().catch(() => {})
+    if (userStore.user?.role !== 'ADMIN') return { name: 'Lobby' }
   }
   if (to.name === 'Lobby' && userStore.isLoggedIn) {
     const plaza = await useRoomStore().assignPlaza()
