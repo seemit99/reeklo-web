@@ -1,6 +1,6 @@
 <template>
-  <div class="global-chat" :class="{ collapsed }">
-    <header @click="collapsed = !collapsed">
+  <div ref="panelRef" class="global-chat" :class="{ collapsed }">
+    <header @click="toggleCollapsed">
       <strong>채팅</strong>
       <span>{{ collapsed ? '▲' : '▼' }}</span>
     </header>
@@ -27,7 +27,7 @@
           @keydown.esc.prevent="leaveChat"
           @keydown.tab.prevent="cycleChannel"
         />
-        <button>전송</button>
+        <button type="submit" @pointerdown.prevent>전송</button>
       </form>
     </template>
   </div>
@@ -45,26 +45,54 @@ const text = ref('')
 const collapsed = ref(window.matchMedia?.('(max-width: 600px)').matches ?? false)
 const log = ref(null)
 const inputRef = ref(null)
+const panelRef = ref(null)
+const mobileQuery = window.matchMedia?.('(max-width: 600px)')
 const messages = computed(() => chatStore.messages)
 const labels = { global: '모두', friends: '친구', guild: '길드', whisper: '귓속말', system: '시스템' }
 
-watch(() => chatStore.messages.length, () => nextTick(() => {
-  if (log.value) log.value.scrollTop = log.value.scrollHeight
-}))
+function scrollToLatest() {
+  nextTick(() => {
+    if (!log.value || collapsed.value) return
+    log.value.scrollTop = log.value.scrollHeight
+    requestAnimationFrame(() => {
+      if (log.value) log.value.scrollTop = log.value.scrollHeight
+    })
+  })
+}
+
+watch(() => chatStore.messages.length, scrollToLatest, { flush: 'post' })
+watch(collapsed, value => {
+  if (!value) scrollToLatest()
+})
 
 function submit() {
-  if (!text.value.trim()) {
-    inputRef.value?.blur()
-    return
-  }
+  if (!text.value.trim()) return
   if (chatStore.send(socketStore.client, channel.value, text.value)) {
     text.value = ''
-    inputRef.value?.blur()
+    inputRef.value?.focus({ preventScroll: true })
+    scrollToLatest()
   }
 }
 
 function leaveChat() {
   inputRef.value?.blur()
+}
+
+function toggleCollapsed() {
+  collapsed.value = !collapsed.value
+  if (collapsed.value) inputRef.value?.blur()
+}
+
+function closeFromPlaza(event) {
+  if (collapsed.value || !mobileQuery?.matches) return
+  if (panelRef.value?.contains(event.target)) return
+  if (!event.target?.closest?.('.plaza')) return
+  collapsed.value = true
+  inputRef.value?.blur()
+}
+
+function keepLatestVisible() {
+  if (!collapsed.value) scrollToLatest()
 }
 
 function cycleChannel() {
@@ -81,14 +109,22 @@ function enterChat(event) {
   nextTick(() => inputRef.value?.focus())
 }
 
-onMounted(() => window.addEventListener('keydown', enterChat))
-onUnmounted(() => window.removeEventListener('keydown', enterChat))
+onMounted(() => {
+  window.addEventListener('keydown', enterChat)
+  document.addEventListener('pointerdown', closeFromPlaza, true)
+  window.visualViewport?.addEventListener('resize', keepLatestVisible)
+})
+onUnmounted(() => {
+  window.removeEventListener('keydown', enterChat)
+  document.removeEventListener('pointerdown', closeFromPlaza, true)
+  window.visualViewport?.removeEventListener('resize', keepLatestVisible)
+})
 </script>
 
 <style scoped>
 .global-chat { position: fixed; left: 18px; bottom: 18px; width: min(390px, calc(100vw - 36px)); z-index: 220; color: #eee; background: rgba(15,23,32,.68); border: 1px solid rgba(255,255,255,.2); border-radius: 16px; overflow: hidden; box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 18px 44px rgba(3,10,18,.3); backdrop-filter:blur(18px) saturate(135%); -webkit-backdrop-filter:blur(18px) saturate(135%); }
 header { display:flex; justify-content:space-between; padding:9px 12px; background:rgba(255,255,255,.07); cursor:pointer; }
-.chat-log { height: 190px; overflow-y:auto; padding:9px; font-size:13px; }
+.chat-log { height: 190px; overflow-y:auto; overflow-anchor:none; padding:9px; font-size:13px; }
 .message { margin:3px 0; overflow-wrap:anywhere; }
 .message b { margin-right:6px; color:#f0a35e; }
 .message.mine b { color:#7dd3fc; }

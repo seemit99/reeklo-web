@@ -24,7 +24,7 @@
         @keydown.stop="onKeydown"
         @focus="onFocus"
       />
-      <button type="submit">전송</button>
+      <button type="submit" @pointerdown.prevent>전송</button>
     </form>
   </div>
 </template>
@@ -68,8 +68,7 @@ function send() {
   if (!text) return
   emit('send', text)
   inputText.value = ''
-  // 전송 후 포커스 해제 → 바로 캐릭터 이동 가능
-  inputRef.value?.blur()
+  inputRef.value?.focus({ preventScroll: true })
 }
 
 function addMessage(nickname, text, isMine = false) {
@@ -116,6 +115,7 @@ defineExpose({ addMessage })
 .chat-log {
   height: 180px;
   overflow-y: auto;
+  overflow-anchor: none;
   padding: 10px;
   display: flex;
   flex-direction: column;
