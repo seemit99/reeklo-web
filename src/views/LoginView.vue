@@ -11,8 +11,8 @@
 
       <!-- 탭 -->
       <div class="tabs" v-if="mode !== 'forgot'">
-        <button :class="{ active: mode === 'login' }" @click="mode = 'login'">로그인</button>
-        <button :class="{ active: mode === 'register' }" @click="mode = 'register'">회원가입</button>
+        <button :class="{ active: mode === 'login' }" @click="switchMode('login')">로그인</button>
+        <button :class="{ active: mode === 'register' }" @click="switchMode('register')">회원가입</button>
         <div class="tab-slider" :class="{ right: mode === 'register' }"></div>
       </div>
 
@@ -22,22 +22,49 @@
         <div class="input-wrap">
           <input v-model="form.email" type="email" placeholder="가입한 이메일" required />
         </div>
-        <button type="button" class="code-btn" :disabled="codeSending" @click="sendResetCode">
-          {{ codeSending ? '발송 중...' : (codeSent ? '인증 코드 재발송' : '인증 코드 발송') }}
-        </button>
-        <template v-if="codeSent">
-          <div class="input-wrap">
-            <input v-model="form.code" type="text" placeholder="메일로 받은 6자리 코드" required />
-          </div>
-          <div class="input-wrap">
-            <input v-model="form.password" type="password" placeholder="새 비밀번호 (6자 이상)" required />
-          </div>
-        </template>
+        <div class="input-wrap">
+          <select v-model="form.recoveryQuestion" aria-label="가입할 때 선택한 질문" required>
+            <option v-for="question in RECOVERY_QUESTIONS" :key="question" :value="question">
+              {{ question }}
+            </option>
+          </select>
+        </div>
+        <div class="input-wrap">
+          <input
+            v-model="form.recoveryAnswer"
+            type="password"
+            placeholder="가입할 때 입력한 답변"
+            autocomplete="off"
+            minlength="2"
+            maxlength="100"
+            required
+          />
+        </div>
+        <div class="input-wrap">
+          <input
+            v-model="form.password"
+            type="password"
+            placeholder="새 비밀번호 (6자 이상)"
+            autocomplete="new-password"
+            minlength="6"
+            required
+          />
+        </div>
+        <div class="input-wrap">
+          <input
+            v-model="form.confirmPassword"
+            type="password"
+            placeholder="새 비밀번호 확인"
+            autocomplete="new-password"
+            minlength="6"
+            required
+          />
+        </div>
 
         <p v-if="success" class="msg success">✅ {{ success }}</p>
         <p v-if="error" class="msg error">⚠️ {{ error }}</p>
 
-        <button v-if="codeSent" type="submit" class="submit-btn" :disabled="loading">
+        <button type="submit" class="submit-btn" :disabled="loading">
           비밀번호 재설정
         </button>
         <p class="forgot-link"><a @click="switchMode('login')">← 로그인으로 돌아가기</a></p>
@@ -54,30 +81,62 @@
           </div>
         </template>
         <div class="input-wrap">
-          <input v-model="form.email" type="email" placeholder="이메일" required />
+          <input
+            v-model="form.email"
+            :type="mode === 'login' ? 'text' : 'email'"
+            :placeholder="mode === 'login' ? '이메일 또는 아이디' : '이메일'"
+            autocomplete="username"
+            required
+          />
         </div>
-
-        <!-- 회원가입 이메일 인증 (서버에 메일 발송이 설정된 경우만) -->
-        <template v-if="mode === 'register' && emailVerification">
-          <div class="code-row">
-            <div class="input-wrap code-input">
-              <input v-model="form.code" type="text" placeholder="이메일 인증 코드" required />
-            </div>
-            <button type="button" class="code-btn inline" :disabled="codeSending" @click="sendSignupCode">
-              {{ codeSending ? '발송 중' : (codeSent ? '재발송' : '코드 발송') }}
-            </button>
-          </div>
-        </template>
 
         <div class="input-wrap">
-          <input v-model="form.password" type="password" placeholder="비밀번호" required />
+          <input
+            v-model="form.password"
+            type="password"
+            :placeholder="mode === 'register' ? '비밀번호 (6자 이상)' : '비밀번호'"
+            :autocomplete="mode === 'register' ? 'new-password' : 'current-password'"
+            :minlength="mode === 'register' ? 6 : undefined"
+            required
+          />
         </div>
+        <div v-if="mode === 'register'" class="input-wrap">
+          <input
+            v-model="form.confirmPassword"
+            type="password"
+            placeholder="비밀번호 확인"
+            autocomplete="new-password"
+            minlength="6"
+            required
+          />
+        </div>
+        <template v-if="mode === 'register'">
+          <div class="input-wrap">
+            <select v-model="form.recoveryQuestion" aria-label="비밀번호 찾기 질문" required>
+              <option v-for="question in RECOVERY_QUESTIONS" :key="question" :value="question">
+                {{ question }}
+              </option>
+            </select>
+          </div>
+          <div class="input-wrap">
+            <input
+              v-model="form.recoveryAnswer"
+              type="password"
+              placeholder="질문의 답변"
+              autocomplete="off"
+              minlength="2"
+              maxlength="100"
+              required
+            />
+          </div>
+          <p class="recovery-hint">비밀번호를 잊었을 때 사용하므로 본인만 아는 답변을 입력해주세요.</p>
+        </template>
 
         <label v-if="mode === 'register'" class="privacy-consent">
           <input v-model="form.privacyConsent" type="checkbox" required />
           <span>
             <strong>개인정보 수집 및 이용에 동의합니다. (필수)</strong>
-            <small>아이디·이메일·닉네임을 회원 관리와 서비스 제공 목적으로 수집합니다.</small>
+            <small>아이디·이메일·닉네임을 회원 관리에 사용하며, 찾기 답변은 해시로만 저장합니다.</small>
           </span>
         </label>
 
@@ -102,11 +161,12 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/userStore'
 import { useRoomStore } from '@/stores/roomStore'
 import api from '@/services/api'
+import { RECOVERY_QUESTIONS } from '@/constants/recoveryQuestions'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -120,60 +180,36 @@ const form = reactive({
   username: '',
   email: '',
   password: '',
+  confirmPassword: '',
   nickname: '',
-  code: '',
+  recoveryQuestion: RECOVERY_QUESTIONS[0],
+  recoveryAnswer: '',
   privacyConsent: false,
-})
-
-const emailVerification = ref(false)   // 서버 메일 설정 여부 — 가입 시 인증 코드 요구
-const codeSending = ref(false)
-const codeSent = ref(false)
-
-onMounted(async () => {
-  try {
-    const res = await api.get('/api/auth/email/status')
-    emailVerification.value = !!res.data.data?.emailVerification
-  } catch { /* 서버 구버전이면 인증 없이 가입 */ }
 })
 
 function switchMode(m) {
   mode.value = m
   error.value = ''
   success.value = ''
-  codeSent.value = false
-  form.code = ''
   form.password = ''
+  form.confirmPassword = ''
+  form.recoveryAnswer = ''
   form.privacyConsent = false
 }
 
-async function sendCode(purpose) {
-  if (!form.email) {
-    error.value = '이메일을 먼저 입력해주세요.'
+async function resetPassword() {
+  if (form.password !== form.confirmPassword) {
+    error.value = '새 비밀번호가 일치하지 않습니다.'
     return
   }
-  codeSending.value = true
-  error.value = ''
-  try {
-    const res = await api.post('/api/auth/email/send-code', { email: form.email, purpose })
-    success.value = res.data.message
-    codeSent.value = true
-  } catch (e) {
-    error.value = e.response?.data?.message || '코드 발송에 실패했습니다.'
-  } finally {
-    codeSending.value = false
-  }
-}
-const sendSignupCode = () => sendCode('SIGNUP')
-const sendResetCode = () => sendCode('RESET')
-
-async function resetPassword() {
   loading.value = true
   error.value = ''
   success.value = ''
   try {
-    const res = await api.post('/api/auth/password/reset', {
+    const res = await api.post('/api/auth/password/reset-by-question', {
       email: form.email,
-      code: form.code,
+      recoveryQuestion: form.recoveryQuestion,
+      recoveryAnswer: form.recoveryAnswer,
       newPassword: form.password,
     })
     switchMode('login')
@@ -195,6 +231,10 @@ async function submit() {
       const plaza = await roomStore.assignPlaza()
       router.push(`/plaza/${plaza.id}`)
     } else {
+      if (form.password !== form.confirmPassword) {
+        error.value = '비밀번호가 일치하지 않습니다.'
+        return
+      }
       if (!form.privacyConsent) {
         error.value = '개인정보 수집 및 이용에 동의해주세요.'
         return
@@ -204,8 +244,9 @@ async function submit() {
         form.email,
         form.password,
         form.nickname,
-        form.code,
         form.privacyConsent,
+        form.recoveryQuestion,
+        form.recoveryAnswer,
       )
       userStore.logout()
       success.value = '회원가입 완료! 로그인해주세요.'
@@ -213,9 +254,9 @@ async function submit() {
       form.username = ''
       form.nickname = ''
       form.password = ''
-      form.code = ''
+      form.confirmPassword = ''
+      form.recoveryAnswer = ''
       form.privacyConsent = false
-      codeSent.value = false
     }
   } catch (e) {
     error.value = e.response?.data?.message || '오류가 발생했습니다.'
@@ -436,7 +477,8 @@ form { display: flex; flex-direction: column; gap: 12px; }
   pointer-events: none;
   opacity: 0.6;
 }
-.input-wrap input {
+.input-wrap input,
+.input-wrap select {
   width: 100%;
   padding: 12px;
   border: 1px solid rgba(255,255,255,0.08);
@@ -446,12 +488,22 @@ form { display: flex; flex-direction: column; gap: 12px; }
   font-size: 0.92rem;
   transition: border-color 0.2s, box-shadow 0.2s;
 }
+.input-wrap select {
+  appearance: none;
+}
 .input-wrap input::placeholder { color: rgba(255,255,255,0.3); }
-.input-wrap input:focus {
+.input-wrap input:focus,
+.input-wrap select:focus {
   outline: none;
   border-color: #38bdf8;
   box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2), 0 0 16px rgba(56, 189, 248, 0.15);
   background: rgba(56, 189, 248, 0.06);
+}
+.recovery-hint {
+  color: #94a3b8;
+  font-size: 0.72rem;
+  line-height: 1.45;
+  margin: -4px 2px 2px;
 }
 
 /* ── 메시지 ── */

@@ -18,6 +18,7 @@
       <button @click="openPanel('marketplace')">마켓</button>
       <button @click="openPanel('guilds')">길드</button>
       <button @click="openPanel('settings')">설정</button>
+      <button v-if="userStore.user?.role === 'ADMIN'" @click="openAdmin">관리자</button>
       <button class="power" @click="confirmLogout = true">⏻ 로그아웃</button>
     </section>
 
@@ -272,6 +273,12 @@ async function openPanel(panel) {
   closeExplorer()
   showMenu.value = false
   router.push({ name: 'Plaza', params: { id: plazaId }, query: { panel } })
+}
+
+function openAdmin() {
+  closeExplorer()
+  showMenu.value = false
+  router.push({ name: 'Admin' })
 }
 
 onUnmounted(stopRefresh)
