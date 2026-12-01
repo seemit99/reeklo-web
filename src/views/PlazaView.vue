@@ -15,6 +15,46 @@
       @decor-select="onDecorSelect"
     />
 
+    <div class="plaza-tools" :aria-label="t('world.plazaTools')">
+      <button v-if="canDecorate" class="decor-btn" :disabled="!sceneReady || savingDecor" :class="{ active: decorMode }" @click="toggleDecor">
+        {{ decorMode ? t('world.closeDecorationTools') : t('world.decoratePlaza') }}
+      </button>
+      <div class="zoom-tools" :aria-label="t('world.zoom')">
+        <button :aria-label="t('world.zoomOut')" @click="stepZoom(-0.1)">−</button>
+        <button :title="t('world.resetZoom')" @click="resetZoom">{{ Math.round(zoomLevel * 100) }}%</button>
+        <button :aria-label="t('world.zoomIn')" @click="stepZoom(0.1)">+</button>
+      </div>
+    </div>
+
+    <section v-if="decorMode" class="decor-toolbar" :aria-label="t('world.decoratePlaza')">
+      <p class="decor-help">{{ t('world.clickOrTapFurnitureOrSelectIt') }}</p>
+      <div class="decor-palette">
+        <button v-for="item in DECOR_ITEMS" :key="item.key" :title="item.label" :aria-label="t('world.add', { value1: item.label })" :disabled="savingDecor" @click="addDecor(item.key)">{{ item.emoji }}</button>
+      </div>
+      <div class="decor-controls">
+        <button :disabled="!decorSelected || savingDecor" @click="phaserRef?.scaleSelectedDecoration(-0.1)">{{ t('world.smaller') }}</button>
+        <button :disabled="!decorSelected || savingDecor" @click="phaserRef?.scaleSelectedDecoration(0.1)">{{ t('world.larger') }}</button>
+        <button :disabled="!decorSelected || savingDecor" @click="phaserRef?.flipSelectedDecoration()">{{ t('world.flipHorizontally') }}</button>
+        <button class="danger" :disabled="!decorSelected || savingDecor" @click="removeDecor()">{{ t('world.deleteSelectedFurniture') }}</button>
+        <span class="spacer" />
+        <button :disabled="savingDecor" @click="restoreDecor">{{ t('world.restoreSavedLayout') }}</button>
+        <button class="save" :disabled="savingDecor" @click="saveDecor">{{ savingDecor ? t('world.saving') : t('world.saveLayout') }}</button>
+      </div>
+      <div class="placed-decorations" :aria-label="t('world.placedFurniture')">
+        <p class="decor-help">{{ t('world.furnitureItemsPlacedRestoreTheSavedLayout', { value1: placedDecorations.length }) }}</p>
+        <p v-if="placedDecorations.length === 0" class="decor-help">{{ t('world.noFurniturePlacedYet') }}</p>
+        <ul v-else>
+          <li v-for="(item, index) in placedDecorations" :key="item.id">
+            <button class="decor-list-select" :aria-pressed="decorSelected === item.id" :disabled="savingDecor" @click="selectDecor(item.id)">
+              {{ decorLabel(item.type) }} {{ index + 1 }}{{ decorSelected === item.id ? t('world.selected') : '' }}
+            </button>
+            <button class="danger" :aria-label="t('world.delete', { value1: decorLabel(item.type), value2: index + 1 })" :disabled="savingDecor" @click="removeDecor(item.id)">{{ t('world.delete2') }}</button>
+          </li>
+        </ul>
+      </div>
+      <p v-if="decorNotice" class="decor-help" role="status">{{ decorNotice }}</p>
+    </section>
+
     <!-- 캐릭터 우클릭 속성창 -->
     <div
       v-if="ctxMenu"
@@ -25,21 +65,21 @@
       <div class="ctx-title">
         <span class="dot" :class="{ on: true }" />{{ ctxMenu.nickname }}
       </div>
-      <button @click="ctxProfile">🪪 프로필 보기</button>
+      <button @click="ctxProfile">{{ t('world.viewProfile') }}</button>
       <button v-if="!friendStore.friendIds.has(String(ctxMenu.userId))" @click="ctxAddFriend">
-        ➕ 친구 추가
+        {{ t('world.addFriend') }}
       </button>
-      <button @click="ctxWhisper">💬 귓속말</button>
-      <button @click="ctxVisitPlaza">🏠 개인 광장 방문</button>
+      <button @click="ctxWhisper">{{ t('world.whisper') }}</button>
+      <button @click="ctxVisitPlaza">{{ t('world.visitPersonalPlaza') }}</button>
       <button @click="ctxToggleMute">
-        {{ isUserMuted(ctxMenu.userId) ? '🔊 음소거 해제' : '🔇 음소거' }}
+        {{ isUserMuted(ctxMenu.userId) ? t('world.unmute') : t('world.mute') }}
       </button>
       <button
         v-if="!friendStore.blockedIds.has(String(ctxMenu.userId))"
         class="danger" @click="ctxBlock"
-      >🚫 차단</button>
-      <button v-else @click="ctxUnblock">차단 해제</button>
-      <button class="danger" @click="ctxReport">🚨 신고하기</button>
+      >{{ t('world.block') }}</button>
+      <button v-else @click="ctxUnblock">{{ t('world.unblock') }}</button>
+      <button class="danger" @click="ctxReport">{{ t('world.report') }}</button>
     </div>
 
     <!-- 프로필 모달 -->
@@ -49,14 +89,14 @@
         <div class="profile-avatar">{{ profile.nickname?.[0] ?? '?' }}</div>
         <h3>{{ profile.nickname }}</h3>
         <p class="profile-username">@{{ profile.username }}
-          <span class="dot" :class="{ on: profile.online }" />{{ profile.online ? '온라인' : '오프라인' }}
+          <span class="dot" :class="{ on: profile.online }" />{{ profile.online ? t('world.online') : t('world.offline') }}
         </p>
         <p v-if="profile.mainGame" class="profile-game">🎮 {{ profile.mainGame }}</p>
-        <p class="profile-bio">{{ profile.bio || '자기소개가 없습니다.' }}</p>
-        <p class="profile-since">가입 {{ formatDate(profile.createdAt) }}</p>
+        <p class="profile-bio">{{ profile.bio || t('world.noBioYet') }}</p>
+        <p class="profile-since">{{ t('world.joined', { value1: formatDate(profile.createdAt) }) }}</p>
         <div class="profile-actions" v-if="String(profile.id) !== String(userStore.user?.id)">
-          <button v-if="!friendStore.friendIds.has(String(profile.id))" @click="profileAddFriend">친구 추가</button>
-          <button @click="profileWhisper">귓속말</button>
+          <button v-if="!friendStore.friendIds.has(String(profile.id))" @click="profileAddFriend">{{ t('world.addFriend2') }}</button>
+          <button @click="profileWhisper">{{ t('world.whisper2') }}</button>
         </div>
       </div>
     </div>
@@ -64,18 +104,18 @@
     <!-- 신고 모달 -->
     <div v-if="reportTarget" class="modal-overlay" @click.self="reportTarget = null">
       <div class="modal report-modal">
-        <h3>🚨 {{ reportTarget.nickname }} 신고</h3>
+        <h3>{{ t('world.report2', { value1: reportTarget.nickname }) }}</h3>
         <select v-model="reportForm.reason">
-          <option value="ABUSE">욕설/비방</option>
-          <option value="SPAM">스팸/도배</option>
-          <option value="INAPPROPRIATE">부적절한 콘텐츠</option>
-          <option value="HARASSMENT">괴롭힘</option>
-          <option value="ETC">기타</option>
+          <option value="ABUSE">{{ t('world.abusiveLanguage') }}</option>
+          <option value="SPAM">{{ t('world.spam') }}</option>
+          <option value="INAPPROPRIATE">{{ t('world.inappropriateContent') }}</option>
+          <option value="HARASSMENT">{{ t('world.harassment') }}</option>
+          <option value="ETC">{{ t('world.other') }}</option>
         </select>
-        <textarea v-model="reportForm.detail" placeholder="상세 내용 (선택)" rows="3" maxlength="500" />
+        <textarea v-model="reportForm.detail" :placeholder="t('world.detailsOptional')" rows="3" maxlength="500" />
         <div class="modal-actions">
-          <button @click="reportTarget = null">취소</button>
-          <button class="primary" @click="submitReport">신고하기</button>
+          <button @click="reportTarget = null">{{ t('world.cancel') }}</button>
+          <button class="primary" @click="submitReport">{{ t('world.report3') }}</button>
         </div>
       </div>
     </div>
@@ -95,9 +135,14 @@
 </template>
 
 <script setup>
+import { useI18n } from 'vue-i18n'
+import { translateServerMessage, localeTag } from '@/i18n'
+const { t } = useI18n({ useScope: 'global' })
+
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import PhaserCanvas from '@/components/plaza/PhaserCanvas.vue'
+import { useChatStore } from '@/stores/chatStore'
 import { useUserStore }       from '@/stores/userStore'
 import { useRoomStore }       from '@/stores/roomStore'
 import { useSocketStore }     from '@/stores/socketStore'
@@ -110,6 +155,9 @@ import { DECOR_ITEMS } from '@/game/decor'
 import { useFriendStore } from '@/stores/friendStore'
 import { useSettingsStore } from '@/stores/settingsStore'
 import api from '@/services/api'
+import { requestMembership, registrationRoute } from '@/services/authSession'
+import { baseAppearanceParts } from '@/game/baseAppearance'
+import { createPlazaChatBubbleHandler } from '@/services/plazaChatBubbles'
 import { inject, watch, reactive } from 'vue'
 
 const route  = useRoute()
@@ -118,13 +166,21 @@ const userStore   = useUserStore()
 const roomStore       = useRoomStore()
 const socketStore     = useSocketStore()
 const characterStore  = useCharacterStore()
+const chatStore = useChatStore()
 
 const plazaId  = route.params.id
+const chatSession = chatStore.beginSpaceSession('plaza', plazaId)
 const phaserRef = ref(null)
 const myGuildName = ref('')
 const emotesOpen = ref(false)
+const sceneReady = ref(false)
+let disposed = false
+let waitConnected = null
+let sceneTimer = null
+let plazaJoinAttempt = 0
 
 const onlineUsers = ref(new Map())  // userId → nickname
+const userGenders = new Map()
 const userParts   = ref(new Map())  // userId → parts[]
 const userLayers  = ref(new Map())  // userId → layerOrder[]
 const userRigs    = ref(new Map())  // userId → rigPivots {HEAD:{x,y},...}
@@ -157,38 +213,43 @@ function onPlayerContext(d) {
 function closeCtx() { ctxMenu.value = null }
 
 async function ctxAddFriend() {
+  if (userStore.isGuest) { requestMembership(t('world.profilesFriendsAndSettings')); return }
   try {
     const res = await friendStore.sendRequest({ targetUserId: Number(ctxMenu.value.userId) })
-    friendStore.toast(res.message)
+    friendStore.toast(translateServerMessage(res.message, t('world.friendRequestSent')))
   } catch (e) {
-    friendStore.toast(e.response?.data?.message ?? '요청 실패')
+    friendStore.toast(translateServerMessage(e.response?.data?.message, t('world.requestFailed')))
   }
   closeCtx()
 }
 function ctxWhisper() {
+  if (userStore.isGuest) { requestMembership(t('world.profilesFriendsAndSettings')); return }
   friendsPanel.value?.openWhisperWith(ctxMenu.value.userId, ctxMenu.value.nickname)
   closeCtx()
 }
 async function ctxVisitPlaza() {
+  if (userStore.isGuest) { requestMembership(t('world.profilesFriendsAndSettings')); return }
   const targetId = ctxMenu.value.userId
   closeCtx()
   try {
     const res = await (await import('@/services/api')).default.get(`/api/plazas/user/${targetId}`)
     router.push(`/plaza/${res.data.data.id}`)
   } catch {
-    friendStore.toast('광장 방문에 실패했습니다.')
+    friendStore.toast(t('world.couldNotVisitThePlaza'))
   }
 }
 async function ctxBlock() {
+  if (userStore.isGuest) { requestMembership(t('world.profilesFriendsAndSettings')); return }
   try {
     await friendStore.block(ctxMenu.value.userId)
-    friendStore.toast('차단했습니다. 채팅이 더 이상 보이지 않습니다.')
+    friendStore.toast(t('world.blockedYouWillNoLongerSeeTheir'))
   } catch (e) {
-    friendStore.toast(e.response?.data?.message ?? '차단 실패')
+    friendStore.toast(translateServerMessage(e.response?.data?.message, t('world.couldNotBlockThisUser')))
   }
   closeCtx()
 }
 async function ctxUnblock() {
+  if (userStore.isGuest) { requestMembership(t('world.profilesFriendsAndSettings')); return }
   await friendStore.unblock(ctxMenu.value.userId)
   closeCtx()
 }
@@ -201,48 +262,53 @@ function ctxToggleMute() {
   const uid = ctxMenu.value.userId
   const next = !webrtcService.isUserMuted(uid)
   webrtcService.setUserMuted(uid, next)
-  friendStore.toast(next ? '음소거했습니다.' : '음소거를 해제했습니다.')
+  friendStore.toast(next ? t('world.muted') : t('world.unmuted'))
   closeCtx()
 }
 
 // 프로필 보기
 const profile = ref(null)
 async function ctxProfile() {
+  if (userStore.isGuest) { requestMembership(t('world.profilesFriendsAndSettings')); return }
   const uid = ctxMenu.value.userId
   closeCtx()
   try {
     const res = await api.get(`/api/users/${uid}/profile`)
     profile.value = res.data.data
   } catch {
-    friendStore.toast('프로필을 불러오지 못했습니다.')
+    friendStore.toast(t('world.couldNotLoadTheProfile'))
   }
 }
 async function profileAddFriend() {
+  if (userStore.isGuest) { requestMembership(t('world.profilesFriendsAndSettings')); return }
   try {
     const res = await friendStore.sendRequest({ targetUserId: Number(profile.value.id) })
-    friendStore.toast(res.message)
+    friendStore.toast(translateServerMessage(res.message, t('world.friendRequestSent')))
   } catch (e) {
-    friendStore.toast(e.response?.data?.message ?? '요청 실패')
+    friendStore.toast(translateServerMessage(e.response?.data?.message, t('world.requestFailed')))
   }
 }
 function profileWhisper() {
+  if (userStore.isGuest) { requestMembership(t('world.profilesFriendsAndSettings')); return }
   friendsPanel.value?.openWhisperWith(profile.value.id, profile.value.nickname)
   profile.value = null
 }
 function formatDate(d) {
-  return d ? new Date(d).toLocaleDateString('ko-KR') : ''
+  return d ? new Date(d).toLocaleDateString(localeTag()) : ''
 }
 
 // 신고
 const reportTarget = ref(null)
 const reportForm = reactive({ reason: 'ABUSE', detail: '' })
 function ctxReport() {
+  if (userStore.isGuest) { requestMembership(t('world.profilesFriendsAndSettings')); return }
   reportTarget.value = { userId: ctxMenu.value.userId, nickname: ctxMenu.value.nickname }
   reportForm.reason = 'ABUSE'
   reportForm.detail = ''
   closeCtx()
 }
 async function submitReport() {
+  if (userStore.isGuest) { requestMembership(t('world.profilesFriendsAndSettings')); return }
   try {
     await api.post('/api/friends/reports', {
       targetUserId: Number(reportTarget.value.userId),
@@ -250,9 +316,9 @@ async function submitReport() {
       detail: reportForm.detail || undefined,
       context: 'plaza',
     })
-    friendStore.toast('신고가 접수되었습니다.')
+    friendStore.toast(t('world.yourReportHasBeenSubmitted'))
   } catch (e) {
-    friendStore.toast(e.response?.data?.message ?? '신고 실패')
+    friendStore.toast(translateServerMessage(e.response?.data?.message, t('world.couldNotSubmitYourReport')))
   }
   reportTarget.value = null
 }
@@ -269,40 +335,86 @@ function goSettings() {
 
 // ── 개인 광장 꾸미기 ──────────────────────────────────
 const decorMode = ref(false)
-const decorSelected = ref(false)
+const decorSelected = ref(null)
+const placedDecorations = ref([])
+const savingDecor = ref(false)
+const decorNotice = ref('')
 
-// 내가 소유한 개인 광장일 때만 꾸미기 가능
+// 서버와 동일하게 소유한 광장만 편집한다.
 const canDecorate = computed(() =>
-  roomStore.currentPlaza?.plazaType === 'PERSONAL' &&
+  roomStore.currentPlaza?.ownerId != null && userStore.user?.id != null &&
   String(roomStore.currentPlaza?.ownerId) === String(userStore.user?.id))
 
 function toggleDecor() {
+  if (savingDecor.value || !sceneReady.value || !canDecorate.value) return
   decorMode.value = !decorMode.value
   phaserRef.value?.setDecorEditMode(decorMode.value)
+  syncDecorList()
   if (!decorMode.value) {
     // 종료 시 저장본으로 복원 (미저장 변경 폐기)
-    phaserRef.value?.loadDecorations(roomStore.currentPlaza?.decorations || [])
-    decorSelected.value = false
+    restoreDecor()
   }
 }
+function restoreDecor() {
+  if (savingDecor.value) return
+  phaserRef.value?.loadDecorations(roomStore.currentPlaza?.decorations || [])
+  decorSelected.value = null
+  syncDecorList()
+  decorNotice.value = ''
+}
+function syncDecorList() {
+  placedDecorations.value = phaserRef.value?.getDecorations() ?? []
+}
+function decorLabel(type) {
+  const item = DECOR_ITEMS.find(item => item.key === type)
+  return item ? `${item.emoji} ${item.label}` : t('world.furniture')
+}
+function selectDecor(id) {
+  if (savingDecor.value || !decorMode.value || !canDecorate.value) return
+  phaserRef.value?.selectDecoration(id)
+}
 function addDecor(key) {
+  if (savingDecor.value || !decorMode.value || !canDecorate.value) return
+  if ((phaserRef.value?.getDecorations().length ?? 0) >= 120) {
+    decorNotice.value = t('world.youCanPlaceUpToFurnitureItems')
+    return
+  }
   phaserRef.value?.addDecoration(key)
+  syncDecorList()
 }
 function onDecorSelect(id) {
-  decorSelected.value = !!id
+  decorSelected.value = id
+  syncDecorList()
 }
-function removeDecor() {
+function removeDecor(id = null) {
+  if (savingDecor.value || !decorMode.value || !canDecorate.value) return
+  if (id != null) phaserRef.value?.selectDecoration(id)
   phaserRef.value?.removeSelectedDecoration()
-  decorSelected.value = false
+  decorSelected.value = null
+  syncDecorList()
+  decorNotice.value = t('world.furnitureRemovedSaveTheLayoutToConfirm')
 }
 async function saveDecor() {
+  if (savingDecor.value || !canDecorate.value) return
+  savingDecor.value = true
+  phaserRef.value?.setDecorEditMode(false)
+  decorNotice.value = ''
   try {
     const decorations = phaserRef.value?.getDecorations() ?? []
     const res = await api.put(`/api/plazas/${plazaId}/decorations`, { decorations })
-    if (roomStore.currentPlaza) roomStore.currentPlaza.decorations = res.data.data
-    friendStore.toast('광장을 저장했어요')
+    if (disposed || String(roomStore.currentPlaza?.id) !== String(plazaId)) return
+    roomStore.currentPlaza.decorations = res.data.data
+    phaserRef.value?.loadDecorations(res.data.data)
+    decorSelected.value = null
+    syncDecorList()
+    decorNotice.value = t('world.plazaSavedVisitorsWillSeeTheSaved')
   } catch (e) {
-    friendStore.toast(e.response?.data?.message ?? '저장 실패')
+    decorNotice.value = translateServerMessage(e.response?.data?.message, t('world.couldNotSaveYourLayoutIsStill'))
+  } finally {
+    savingDecor.value = false
+    if (!disposed && String(roomStore.currentPlaza?.id) === String(plazaId)) {
+      phaserRef.value?.setDecorEditMode(decorMode.value)
+    }
   }
 }
 
@@ -346,22 +458,37 @@ let rosterSub   = null
 let emoteSub    = null
 let offReconnect = null
 
+const displayChatBubble = createPlazaChatBubbleHandler({
+  plazaId,
+  getMyUserId: () => userStore.user?.id,
+  isBlocked: userId => friendStore.blockedIds.has(userId),
+  isHidden: () => settingsStore.settings.hideChatBubbles,
+  show: (target, message, attachments) => phaserRef.value?.showChatBubble(target, message, attachments),
+})
 function onSocialChatBubble(data) {
-  if (String(data?.plazaId ?? '') !== String(plazaId)) return
-  const userId = String(data.userId)
-  if (friendStore.blockedIds.has(userId)) return
-  const target = userId === String(userStore.user?.id) ? '__me__' : userId
-  if (!settingsStore.settings.hideChatBubbles) phaserRef.value?.showChatBubble(target, data.message)
+  if (!chatStore.isSpaceMessageVisible('plaza', plazaId, data)) return
+  if (data?.channel === 'global' && !chatStore.isGlobalMessageVisible(data)) return
+  displayChatBubble(data)
 }
+
+// Follow sockets created after mount and replacement sockets after reauthentication.
+watch(() => socketStore.client, (socket, _previous, onCleanup) => {
+  socket?.on('social:chat', onSocialChatBubble)
+  onCleanup(() => socket?.off('social:chat', onSocialChatBubble))
+}, { immediate: true })
 
 // 재연결 시: 죽은 구독 정리 → 다른 플레이어 제거 → 재구독 + 재입장
 async function recoverConnection() {
+  if (disposed) return
+  clearInterval(waitConnected)
+  waitConnected = null
   ;[positionSub, chatSub, userJoinSub, userLeftSub, rosterSub, emoteSub].forEach((s) => {
     try { s?.unsubscribe() } catch { /* 이미 죽은 구독 */ }
   })
   for (const id of onlineUsers.value.keys()) phaserRef.value?.removeOtherPlayer(id)
   onlineUsers.value.clear()
   userParts.value.clear()
+  userGenders.clear()
   userLayers.value.clear()
   userRigs.value.clear()
   subscribeAll()
@@ -379,14 +506,22 @@ onMounted(async () => {
   if (!userStore.user) {
     await userStore.fetchMe().catch(() => {})
   }
-  await roomStore.fetchPlaza(plazaId)
+  try { await roomStore.fetchPlaza(plazaId) } catch (cause) {
+    if (userStore.isGuest && cause.response?.status === 403) { await router.replace(registrationRoute(userStore.avatarGender, t('world.privatePlaza'))); return }
+    if (!disposed) { roomStore.finishPlazaLoading(); alert(translateServerMessage(cause.response?.data?.message, t('world.couldNotLoadThePlazaDetails'))); router.replace({ name: 'Lobby' }) }
+    return
+  }
+  if (disposed) return
   roomStore.updatePlazaLoading(
-    '광장 연결을 준비하는 중',
+    t('world.preparingToEnterThePlaza'),
     38,
     roomStore.currentPlaza?.name ?? '',
   )
+  if (roomStore.currentPlaza?.isPrivate && userStore.isGuest) {
+    await router.replace(registrationRoute(userStore.avatarGender, t('world.privatePlaza'))); return
+  }
   if (roomStore.currentPlaza?.isPrivate && !sessionStorage.getItem(`plazaAccess:${plazaId}`)) {
-    const password = window.prompt('비밀 광장 입장 비밀번호를 입력해 주세요.')
+    const password = window.prompt(t('world.enterThePasswordForThisPrivatePlaza'))
     if (password == null) {
       const fallback = await roomStore.assignPlaza()
       router.replace(`/plaza/${fallback.id}`)
@@ -395,31 +530,35 @@ onMounted(async () => {
     try {
       await roomStore.requestPlazaAccess(plazaId, password)
     } catch (error) {
-      alert(error.response?.data?.message ?? '광장 비밀번호가 올바르지 않습니다.')
+      alert(translateServerMessage(error.response?.data?.message, t('world.incorrectPlazaPassword')))
       const fallback = await roomStore.assignPlaza()
       router.replace(`/plaza/${fallback.id}`)
       return
     }
   }
-  myGuildName.value = (await api.get('/api/guilds/me').catch(() => null))?.data?.data?.name ?? ''
+  myGuildName.value = userStore.isGuest ? '' : (await api.get('/api/guilds/me').catch(() => null))?.data?.data?.name ?? ''
   // 캐릭터 preset + 파츠 사전 로드
   await Promise.all([
-    characterStore.fetchParts(),
+    ...(userStore.isGuest ? [] : [characterStore.fetchParts()]),
     characterStore.fetchPreset()
   ]).catch(() => {})
-  roomStore.updatePlazaLoading('캐릭터를 준비하는 중', 68)
+  if (disposed) return
+  applySavedAppearance()
+  phaserRef.value?.loadDecorations(roomStore.currentPlaza?.decorations || [])
+  roomStore.updatePlazaLoading(t('world.preparingYourCharacter'), 68)
   // 소켓은 App.vue가 전역으로 관리 — 여기선 연결 보장만 (새로 connect하면 친구/귓속말 리스너가 끊김)
   socketStore.ensureConnected()
-  roomStore.updatePlazaLoading('실시간 연결을 확인하는 중', 84)
-  socketStore.client?.on('social:chat', onSocialChatBubble)
+  roomStore.updatePlazaLoading(t('world.checkingTheLiveConnection'), 84)
   offReconnect = socketStore.onReconnect(recoverConnection)
   document.addEventListener('visibilitychange', onVisibilityChange)
   document.addEventListener('click', closeCtx)
 
   // WebSocket 연결 완료 대기 후 구독
-  const waitConnected = setInterval(async () => {
+  waitConnected = setInterval(async () => {
     if (socketStore.connected) {
       clearInterval(waitConnected)
+      waitConnected = null
+      if (disposed) return
       subscribeAll()
       // WebRTC 초기화
       await webrtcService.init(socketStore, userStore.user?.id)
@@ -428,9 +567,13 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
+  disposed = true
+  plazaJoinAttempt++
+  chatStore.endSpaceSession('plaza', plazaId, chatSession)
+  clearInterval(waitConnected)
+  clearTimeout(sceneTimer)
   document.removeEventListener('visibilitychange', onVisibilityChange)
   document.removeEventListener('click', closeCtx)
-  socketStore.client?.off('social:chat', onSocialChatBubble)
   offReconnect?.()
   // 퇴장 알림 전송 (WebSocket이 인원수 관리)
   if (socketStore.connected) {
@@ -452,6 +595,7 @@ onUnmounted(() => {
 
 function subscribeAll() {
   const id = plazaId
+  const joinAttempt = ++plazaJoinAttempt
 
   // 입장 시 서버가 보내주는 기존 접속자 명단 수신 (join 발행 전에 구독해야 함)
   rosterSub = socketStore.subscribe(
@@ -459,17 +603,20 @@ function subscribeAll() {
     (msg) => {
       const members = JSON.parse(msg.body)
       members.forEach(m => {
+        m.userId = String(m.userId)
         onlineUsers.value.set(m.userId, m.nickname)
-        if (m.parts?.length > 0) userParts.value.set(m.userId, m.parts)
-        if (m.layerOrder?.length > 0) userLayers.value.set(m.userId, m.layerOrder)
+        userGenders.set(m.userId, m.avatarGender ?? 'female')
+        userParts.value.set(m.userId, Array.isArray(m.parts) ? m.parts : [])
+        userLayers.value.set(m.userId, Array.isArray(m.layerOrder) ? m.layerOrder : [])
         const rig = parseRigPivots(m.rigPivots)
-        if (Object.keys(rig).length > 0) userRigs.value.set(m.userId, rig)
+        userRigs.value.set(m.userId, rig)
         // position이 null이면 스폰 지점에 생성됨
         phaserRef.value?.updateOtherPlayer(
           m.userId, m.position?.x ?? null, m.position?.y ?? null,
           m.position?.direction || 'down', m.nickname, m.parts, m.layerOrder,
-          userRigs.value.get(m.userId), m.guildName
+          userRigs.value.get(m.userId), m.guildName, m.avatarGender
         )
+        phaserRef.value?.setOtherPlayerAppearance(m.userId, userParts.value.get(m.userId), userLayers.value.get(m.userId), rig, m.avatarGender)
       })
     }
   )
@@ -485,7 +632,7 @@ function subscribeAll() {
         onlineUsers.value.get(userId),
         userParts.value.get(userId),
         userLayers.value.get(userId),
-        userRigs.value.get(userId)
+        userRigs.value.get(userId), null, userGenders.get(String(userId))
       )
     }
   )
@@ -494,13 +641,9 @@ function subscribeAll() {
   chatSub = socketStore.subscribe(
     `/topic/plaza/${id}/chat`,
     (msg) => {
-      const { userId, message, type } = JSON.parse(msg.body)
-      // 내 메시지는 전송 시 로컬 에코로 이미 표시했으므로 무시 (중복 방지)
-      if (userId === String(userStore.user?.id)) return
-      // 차단한 유저의 채팅 무시
-      if (friendStore.blockedIds.has(String(userId))) return
-      const nickname = onlineUsers.value.get(userId) || userId
-      if (!settingsStore.settings.hideChatBubbles) phaserRef.value?.showChatBubble(userId, message)
+      // The server echoes only saved messages. Include our own confirmed message.
+      const data = JSON.parse(msg.body)
+      if (chatStore.isSpaceMessageVisible('plaza', id, data)) onSocialChatBubble(data)
     }
   )
 
@@ -508,22 +651,22 @@ function subscribeAll() {
   userJoinSub = socketStore.subscribe(
     `/topic/plaza/${id}/users`,
     (msg) => {
-      const { type, userId, nickname, guildName, parts, layerOrder, rigPivots } = JSON.parse(msg.body)
+      const { type, userId: rawUserId, nickname, guildName, parts, layerOrder, rigPivots, avatarGender } = JSON.parse(msg.body)
+      const userId = String(rawUserId)
       if (userId === String(userStore.user?.id)) return  // 내 입장/퇴장 브로드캐스트는 무시
       if (type === 'joined') {
         onlineUsers.value.set(userId, nickname)
-        if (parts?.length > 0) {
-          userParts.value.set(userId, parts)
-        }
-        if (layerOrder?.length > 0) {
-          userLayers.value.set(userId, layerOrder)
-        }
+        userGenders.set(userId, avatarGender ?? 'female')
+        userParts.value.set(userId, Array.isArray(parts) ? parts : [])
+        userLayers.value.set(userId, Array.isArray(layerOrder) ? layerOrder : [])
         const rig = parseRigPivots(rigPivots)
-        if (Object.keys(rig).length > 0) userRigs.value.set(userId, rig)
+        userRigs.value.set(userId, rig)
         // 움직이기 전에도 보이도록 스폰 지점에 바로 생성
-        phaserRef.value?.updateOtherPlayer(userId, null, null, 'down', nickname, parts, layerOrder, userRigs.value.get(userId), guildName)
+        phaserRef.value?.updateOtherPlayer(userId, null, null, 'down', nickname, parts, layerOrder, userRigs.value.get(userId), guildName, avatarGender)
+        phaserRef.value?.setOtherPlayerAppearance(userId, userParts.value.get(userId), userLayers.value.get(userId), rig, avatarGender)
       } else if (type === 'left') {
         onlineUsers.value.delete(userId)
+        userGenders.delete(userId)
         userParts.value.delete(userId)
         userLayers.value.delete(userId)
         userRigs.value.delete(userId)
@@ -543,23 +686,36 @@ function subscribeAll() {
   )
 
   // 입장 알림 전송 (캐릭터 파츠 + 레이어 순서 + 뼈대 조정값 포함)
-  socketStore.publish(`/app/plaza/${id}/join`, {
+  const joiningSocket = socketStore.client
+  joiningSocket?.timeout(8000).emit('plaza:join', {
+    plazaId: id,
     userId:     String(userStore.user?.id),
     nickname:   userStore.user?.nickname,
     parts:      getMyEquippedParts(),
-    layerOrder: [...characterStore.layerOrder],
-    rigPivots:  serializeRigPivots(characterStore.rigPivots),
+    layerOrder: characterStore.getSavedAppearance().layerOrder,
+    rigPivots:  serializeRigPivots(characterStore.getSavedAppearance().rigPivots),
     accessToken: sessionStorage.getItem(`plazaAccess:${id}`) ?? undefined,
+  }, (error, response) => {
+    if (disposed || joinAttempt !== plazaJoinAttempt || socketStore.client !== joiningSocket) return
+    if (error || !response?.success || String(response.data?.plazaId) !== String(id)) {
+      chatStore.getStream('plaza', id).error = translateServerMessage(response?.message, t('world.couldNotConfirmThePlazaConnectionPlease'))
+      return
+    }
+    if (chatStore.confirmSpaceSession('plaza', id, chatSession, response.data.chatJoinedAt)) {
+      chatStore.loadHistory('plaza', id)
+    }
   })
 }
 
 function getMyEquippedParts() {
-  const { preset, parts } = characterStore
+  if (userStore.isGuest) return characterStore.resolvedParts.length ? characterStore.resolvedParts : baseAppearanceParts(userStore.avatarGender)
+  const { preset } = characterStore.getSavedAppearance()
+  const { parts } = characterStore
   // 7슬롯 프리셋 키와 일치해야 함 (armL/armR/legL/legR)
   return ['head', 'body', 'armL', 'armR', 'legL', 'legR', 'accessory'].flatMap(slot => {
     const partId = preset[`${slot}PartId`]
     if (!partId) return []
-    const found = parts.find(p => p.id === partId)
+    const found = parts.find(p => String(p.id) === String(partId))
     if (!found?.imageUrl) return []
     return [{
       type: found.partType,
@@ -570,7 +726,20 @@ function getMyEquippedParts() {
   })
 }
 
+function applySavedAppearance() {
+  if (!sceneReady.value || disposed) return
+  const saved = characterStore.getSavedAppearance()
+  phaserRef.value?.applyMyCharacterParts(getMyEquippedParts(), saved.layerOrder, saved.rigPivots, userStore.avatarGender)
+}
+
+// Draft selections in the editor stay previews; only successful saves reach the plaza.
+watch(() => characterStore.savedVersion, () => {
+  applySavedAppearance()
+  if (!userStore.isGuest && socketStore.connected && !disposed) socketStore.publish(`/app/plaza/${plazaId}/appearance`, {})
+})
+
 function onSceneReady() {
+  sceneReady.value = true
   // 저장해둔 화면 줌 복원 (create 전이면 Scene이 값을 보관했다가 적용)
   applyZoom()
   // 말하는 사람 초록 발광을 위해 내 userId 등록 + WebRTC 감지 콜백 연결
@@ -579,12 +748,10 @@ function onSceneReady() {
     phaserRef.value?.setPlayerSpeaking(uid, speaking)
   }
   // 씬 준비 완료 후 내 캐릭터 파츠 + 레이어 순서 + 뼈대 조정값 적용
-  const myParts = getMyEquippedParts()
-  const myLayers = [...characterStore.layerOrder]
-  const myRig = { ...characterStore.rigPivots }
   // GameScene이 완전히 초기화될 때까지 잠깐 대기
-  setTimeout(() => {
-    phaserRef.value?.applyMyCharacterParts(myParts, myLayers, myRig)
+  sceneTimer = setTimeout(() => {
+    if (disposed) return
+    applySavedAppearance()
     phaserRef.value?.setNicknamesVisible(settingsStore.settings.showNicknames)
     // 광장 꾸미기 배치 렌더 (방문자도 보임)
     phaserRef.value?.loadDecorations(roomStore.currentPlaza?.decorations || [])
@@ -617,6 +784,11 @@ function onProximityLeave(userId) {
   overflow: hidden;
   background: #0b1118;
 }
+.plaza-tools { position: absolute; top: 12px; left: 12px; display: flex; gap: 8px; align-items: center; z-index: 25; }
+.zoom-tools { display: flex; border: 1px solid #475569; border-radius: 8px; background: #111a24ee; }
+.zoom-tools button { color: #e2e8f0; background: none; border: 0; padding: 8px; cursor: pointer; }
+.decor-help { margin: 0; color: #cbd5e1; font-size: 12px; line-height: 1.5; }
+.decor-toolbar button:disabled, .decor-btn:disabled { opacity: .45; cursor: default; }
 
 .hud {
   position: absolute;
@@ -770,8 +942,10 @@ function onProximityLeave(userId) {
 /* 꾸미기 툴바 */
 .decor-toolbar {
   position: absolute;
-  left: 50%; bottom: 16px; transform: translateX(-50%);
-  width: min(640px, 94vw);
+  left: 12px; top: 56px; bottom: auto; transform: none;
+  width: min(640px, calc(100vw - 24px));
+  max-height: calc(100% - 120px);
+  overflow-y: auto;
   background: rgba(22, 33, 62, 0.95);
   backdrop-filter: blur(6px);
   border: 1px solid #38bdf8;
@@ -782,13 +956,17 @@ function onProximityLeave(userId) {
 }
 .decor-palette {
   display: flex; flex-wrap: wrap; gap: 4px;
-  max-height: 96px; overflow-y: auto;
+  flex-shrink: 0;
+  padding: 4px;
 }
 .decor-palette button {
   background: #172634; border: 1px solid #333; border-radius: 8px;
-  font-size: 24px; padding: 4px 8px; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+  flex: 0 0 44px; min-height: 44px;
+  font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+  font-size: 24px; line-height: 1.5; padding: 4px; cursor: pointer;
 }
-.decor-palette button:hover { border-color: #38bdf8; transform: scale(1.1); }
+.decor-palette button:hover { border-color: #38bdf8; background: #223c50; }
 .decor-controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .decor-controls .hint { color: #999; font-size: 0.78rem; }
 .decor-controls .spacer { flex: 1; }
@@ -798,6 +976,12 @@ function onProximityLeave(userId) {
 }
 .decor-controls button.danger { color: #f87171; border-color: #7a3030; }
 .decor-controls button.save { background: #38bdf8; border-color: #38bdf8; color: #fff; }
+.placed-decorations ul { list-style: none; padding: 0; margin: 6px 0 0; max-height: 150px; overflow-y: auto; }
+.placed-decorations li { display: flex; gap: 6px; margin-bottom: 4px; }
+.placed-decorations button { color: #e2e8f0; background: #172634; border: 1px solid #475569; border-radius: 6px; padding: 7px 10px; cursor: pointer; }
+.placed-decorations .decor-list-select { flex: 1; text-align: left; }
+.placed-decorations button[aria-pressed="true"] { border-color: #38bdf8; background: #17435b; }
+.placed-decorations button.danger { color: #fca5a5; }
 
 .settings-btn {
   background: none !important;

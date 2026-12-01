@@ -23,6 +23,7 @@ export const DEFAULT_SETTINGS = {
 export const useSettingsStore = defineStore('settings', () => {
   const settings = ref({ ...DEFAULT_SETTINGS })
   const loaded = ref(false)
+  let identityEpoch = 0
 
   function applyToServices() {
     webrtcService.setVoiceEnabled(settings.value.voiceEnabled)
@@ -31,8 +32,10 @@ export const useSettingsStore = defineStore('settings', () => {
   }
 
   async function load() {
+    const epoch = identityEpoch
     try {
       const res = await api.get('/api/users/me/settings')
+      if (epoch !== identityEpoch) return
       settings.value = { ...DEFAULT_SETTINGS, ...(res.data.data ?? {}) }
       loaded.value = true
       applyToServices()
@@ -53,8 +56,10 @@ export const useSettingsStore = defineStore('settings', () => {
   }
 
   function reset() {
+    identityEpoch++
     settings.value = { ...DEFAULT_SETTINGS }
     loaded.value = false
+    applyToServices()
   }
 
   return { settings, loaded, load, update, reset, applyToServices }

@@ -1,3 +1,4 @@
+import { t, translateServerMessage } from '@/i18n'
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import api from '@/services/api'
@@ -11,14 +12,18 @@ export const useRoomStore = defineStore('room', () => {
   const currentPresenceCount = ref(null)
   const plazaLoading = ref(false)
   const plazaLoadingName = ref('')
-  const plazaLoadingMessage = ref('광장 정보를 불러오는 중')
+  const plazaLoadingMessage = ref(t('world.loadingPlazaDetails'))
   const plazaLoadingProgress = ref(12)
   let loadingSafetyTimer = null
+  let roomRequest = 0
+  let identityEpoch = 0
 
   // ─── 광장 ───────────────────────────────────────────────────
 
   async function fetchPlazas(filters = {}) {
+    const epoch = identityEpoch
     const res = await api.get('/api/plazas', { params: filters })
+    if (epoch !== identityEpoch) return
     plazas.value = res.data.data
     if (currentPlaza.value && currentPresenceCount.value != null) {
       const current = plazas.value.find(plaza => String(plaza.id) === String(currentPlaza.value.id))
@@ -27,7 +32,9 @@ export const useRoomStore = defineStore('room', () => {
   }
 
   async function fetchPlaza(id) {
+    const epoch = identityEpoch
     const res = await api.get(`/api/plazas/${id}`)
+    if (epoch !== identityEpoch) throw new Error(t('world.yourAccountHasChanged'))
     currentPlaza.value = res.data.data
   }
 
@@ -42,13 +49,20 @@ export const useRoomStore = defineStore('room', () => {
   }
 
   async function assignPlaza() {
+    const epoch = identityEpoch
     const res = await api.post('/api/plazas/assign')
+    if (epoch !== identityEpoch) throw new Error(t('world.yourAccountHasChanged'))
     currentPlaza.value = res.data.data
     return currentPlaza.value
   }
 
   async function rememberPlaza(id) {
     await api.post(`/api/plazas/${id}/remember`)
+  }
+
+  async function getMyPlaza() {
+    const res = await api.get('/api/plazas/me')
+    return res.data.data
   }
 
   // ─── 방 ─────────────────────────────────────────────────────
@@ -73,7 +87,7 @@ export const useRoomStore = defineStore('room', () => {
   function beginPlazaLoading(name = '') {
     if (loadingSafetyTimer) clearTimeout(loadingSafetyTimer)
     plazaLoadingName.value = name
-    plazaLoadingMessage.value = '광장 정보를 불러오는 중'
+    plazaLoadingMessage.value = t('world.loadingPlazaDetails')
     plazaLoadingProgress.value = 12
     plazaLoading.value = true
     loadingSafetyTimer = setTimeout(() => {
@@ -89,7 +103,7 @@ export const useRoomStore = defineStore('room', () => {
   }
 
   function finishPlazaLoading() {
-    plazaLoadingMessage.value = '입장 완료'
+    plazaLoadingMessage.value = t('world.ready')
     plazaLoadingProgress.value = 100
     setTimeout(() => {
       plazaLoading.value = false
@@ -104,8 +118,10 @@ export const useRoomStore = defineStore('room', () => {
   }
 
   async function fetchRoom(id) {
+    const request = ++roomRequest
     const res = await api.get(`/api/rooms/${id}`)
-    currentRoom.value = res.data.data
+    if (request === roomRequest) currentRoom.value = res.data.data
+    return res.data.data
   }
 
   async function createRoom(plazaId, payload) {
@@ -114,26 +130,39 @@ export const useRoomStore = defineStore('room', () => {
   }
 
   async function joinRoom(id, password = null) {
-    await api.post(`/api/rooms/${id}/join`, { password })
-    currentRoom.value = rooms.value.find(r => r.id === id) || currentRoom.value
+    const res = await api.post(`/api/rooms/${id}/join`, { password })
+    const accessToken = res.data.data?.accessToken
+    if (!accessToken) throw new Error(t('world.couldNotVerifyRoomAccessPleaseTry'))
+    sessionStorage.setItem(`roomAccess:${id}`, accessToken)
+    return accessToken
   }
 
   async function leaveRoom(id) {
     await api.post(`/api/rooms/${id}/leave`)
-    currentRoom.value = null
+    if (String(currentRoom.value?.id) === String(id)) currentRoom.value = null
   }
 
   async function deleteRoom(id) {
     await api.delete(`/api/rooms/${id}`)
-    rooms.value = rooms.value.filter(r => r.id !== id)
-    currentRoom.value = null
+    sessionStorage.removeItem(`roomAccess:${id}`)
+    rooms.value = rooms.value.filter(r => String(r.id) !== String(id))
+    if (String(currentRoom.value?.id) === String(id)) currentRoom.value = null
   }
 
+  function reset() {
+    identityEpoch++; roomRequest++
+    clearTimeout(loadingSafetyTimer); loadingSafetyTimer = null
+    plazas.value = []; currentPlaza.value = null; rooms.value = []; currentRoom.value = null
+    categories.value = []; currentPresenceCount.value = null; plazaLoading.value = false
+    for (const key of Object.keys(sessionStorage)) {
+      if (key.startsWith('plazaAccess:') || key.startsWith('roomAccess:')) sessionStorage.removeItem(key)
+    }
+  }
   return {
-    plazas, currentPlaza,
+    reset, plazas, currentPlaza,
     rooms, currentRoom, categories, currentPresenceCount,
     plazaLoading, plazaLoadingName, plazaLoadingMessage, plazaLoadingProgress,
-    fetchPlazas, fetchPlaza, joinPlaza, leavePlaza, assignPlaza, rememberPlaza, createPlaza,
+    fetchPlazas, fetchPlaza, joinPlaza, leavePlaza, assignPlaza, rememberPlaza, createPlaza, getMyPlaza,
     requestPlazaAccess, beginPlazaLoading, updatePlazaLoading, finishPlazaLoading,
     fetchCategories, fetchRooms, fetchRoom, createRoom, joinRoom, leaveRoom, deleteRoom
   }

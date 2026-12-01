@@ -5,31 +5,31 @@
       <div class="user-info">
         <span>{{ userStore.user?.nickname }}</span>
         <span class="coin">🪙 {{ userStore.user?.coin ?? 0 }}</span>
-        <button @click="goMyPlaza">🏠 내 광장</button>
-        <button @click="$router.push('/character')">🎭 캐릭터</button>
-        <button @click="$router.push('/marketplace')">🛍️ 마켓</button>
-        <button @click="$router.push('/guilds')">⚔️ 길드</button>
-        <button @click="$router.push('/settings')">⚙️ 설정</button>
-        <button @click="logout">로그아웃</button>
+        <button @click="goMyPlaza">{{ t('extras.lobby.myPlaza') }}</button>
+        <button @click="$router.push('/character')">{{ t('extras.lobby.character') }}</button>
+        <button @click="$router.push('/marketplace')">{{ t('extras.lobby.market') }}</button>
+        <button @click="$router.push('/guilds')">{{ t('extras.lobby.guilds') }}</button>
+        <button @click="$router.push('/settings')">{{ t('extras.lobby.settings') }}</button>
+        <button @click="logout">{{ t('extras.lobby.logOut') }}</button>
       </div>
     </header>
 
     <!-- 신규 유저 온보딩 (주력 게임 선택) -->
     <div v-if="showOnboard" class="onboard-overlay">
       <div class="onboard">
-        <h2>환영해요, {{ userStore.user?.nickname }}님! 🎉</h2>
-        <p class="onboard-sub">주력으로 하는 게임을 알려주세요. 같은 게임 유저·길드를 찾는 데 쓰여요.</p>
+        <h2>{{ t('extras.lobby.welcomeName', { name: userStore.user?.nickname }) }}</h2>
+        <p class="onboard-sub">{{ t('extras.lobby.tellUsYourMainGameToHelp') }}</p>
         <div class="game-chips">
           <button
             v-for="g in ONBOARD_GAMES"
             :key="g"
             :class="{ sel: onboardGame === g }"
             @click="onboardGame = g"
-          >{{ g }}</button>
+          >{{ g === '기타' ? t('extras.lobby.otherGame') : g }}</button>
         </div>
         <div class="onboard-actions">
-          <button class="skip" @click="finishOnboard(false)">나중에</button>
-          <button class="go" @click="finishOnboard(true)">시작하기</button>
+          <button class="skip" @click="finishOnboard(false)">{{ t('extras.lobby.later') }}</button>
+          <button class="go" @click="finishOnboard(true)">{{ t('extras.lobby.getStarted') }}</button>
         </div>
       </div>
     </div>
@@ -38,18 +38,17 @@
       <!-- 일일 출석 보상 -->
       <div class="checkin" :class="{ done: checkin && !checkin.canClaim }">
         <div class="checkin-info">
-          <span class="checkin-title">🎁 일일 출석 체크</span>
-          <span class="checkin-sub" v-if="checkin">
-            연속 {{ checkin.streak }}일 · {{ checkin.canClaim ? `오늘 보상 +${checkin.nextReward}🪙` : '오늘 출석 완료!' }}
+          <span class="checkin-title">{{ t('extras.lobby.dailyCheckIn') }}</span>
+          <span class="checkin-sub" v-if="checkin"> {{ t('extras.lobby.streakDays', { days: checkin.streak }) }} · {{ checkin.canClaim ? t('extras.lobby.todayReward', { amount: checkin.nextReward }) : t('extras.lobby.checkedInToday') }}
           </span>
         </div>
         <button v-if="checkin?.canClaim" class="checkin-btn" :disabled="claiming" @click="claimCheckIn">
-          {{ claiming ? '...' : '출석하기' }}
+          {{ claiming ? '...' : t('extras.lobby.checkIn') }}
         </button>
-        <span v-else-if="checkin" class="checkin-done">✓ 완료</span>
+        <span v-else-if="checkin" class="checkin-done">{{ t('extras.lobby.done') }}</span>
       </div>
 
-      <h2>광장 목록</h2>
+      <h2>{{ t('extras.lobby.plazas') }}</h2>
       <p v-if="enterError" style="color:#ef4444; margin-bottom:12px;">{{ enterError }}</p>
       <div class="plaza-grid">
         <div
@@ -61,7 +60,7 @@
         >
           <div class="plaza-name">{{ plaza.name }}</div>
           <div class="plaza-game">{{ plaza.gameType }}</div>
-          <div class="plaza-users">{{ plaza.currentUsers }} / {{ plaza.maxUsers }}명</div>
+          <div class="plaza-users">{{ t('extras.lobby.playerCount', { count: plaza.currentUsers, max: plaza.maxUsers }) }}</div>
         </div>
       </div>
     </main>
@@ -69,9 +68,12 @@
 </template>
 
 <script setup>
+import { useI18n } from 'vue-i18n'
+const { t, locale } = useI18n({ useScope: 'global' })
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import api from '@/services/api'
+import { translateServerMessage } from '@/i18n'
 import { useUserStore } from '@/stores/userStore'
 import { useRoomStore } from '@/stores/roomStore'
 
@@ -115,7 +117,7 @@ async function claimCheckIn() {
     if (userStore.user) userStore.user.coin = d.coin
     await loadCheckIn()
   } catch (e) {
-    enterError.value = e.response?.data?.message ?? '출석 실패'
+    enterError.value = translateServerMessage(e.response?.data?.message, t('extras.lobby.checkInFailed'))
   } finally { claiming.value = false }
 }
 
@@ -134,7 +136,7 @@ async function goMyPlaza() {
     const res = await (await import('@/services/api')).default.get('/api/plazas/me')
     router.push(`/plaza/${res.data.data.id}`)
   } catch (e) {
-    enterError.value = '개인 광장 입장에 실패했습니다.'
+    enterError.value = t('extras.lobby.couldnTEnterYourPersonalPlaza')
   }
 }
 
@@ -146,7 +148,7 @@ async function enterPlaza(id) {
     // 인원수는 WebSocket join/leave 이벤트로 관리 (REST 호출 불필요)
     router.push(`/plaza/${id}`)
   } catch (e) {
-    enterError.value = '입장 중 오류가 발생했습니다.'
+    enterError.value = t('extras.lobby.anErrorOccurredWhileEntering')
     console.error('광장 입장 실패:', e)
   } finally {
     entering.value = false

@@ -1,15 +1,16 @@
+import { t } from '@/i18n'
 import { TEXT_RESOLUTION } from './display'
 
 // 이모트 종류 (key → 이모지). 라벨은 UI에서 사용
 export const EMOTES = [
-  { key: 'wave', emoji: '👋', label: '인사' },
-  { key: 'laugh', emoji: '😆', label: '웃음' },
-  { key: 'heart', emoji: '❤️', label: '하트' },
-  { key: 'cry', emoji: '😭', label: '울음' },
-  { key: 'angry', emoji: '😠', label: '화남' },
-  { key: 'gg', emoji: '🎮', label: 'GG' },
-  { key: 'thumbsup', emoji: '👍', label: '굿' },
-  { key: 'question', emoji: '❓', label: '물음' },
+  { key: 'wave', emoji: '👋', get label() { return t('customize.emotes.wave') } },
+  { key: 'laugh', emoji: '😆', get label() { return t('customize.emotes.laugh') } },
+  { key: 'heart', emoji: '❤️', get label() { return t('customize.emotes.heart') } },
+  { key: 'cry', emoji: '😭', get label() { return t('customize.emotes.cry') } },
+  { key: 'angry', emoji: '😠', get label() { return t('customize.emotes.angry') } },
+  { key: 'gg', emoji: '🎮', get label() { return t('customize.emotes.gg') } },
+  { key: 'thumbsup', emoji: '👍', get label() { return t('customize.emotes.thumbsup') } },
+  { key: 'question', emoji: '❓', get label() { return t('customize.emotes.question') } },
 ]
 
 const EMOJI_OF = Object.fromEntries(EMOTES.map((e) => [e.key, e.emoji]))

@@ -2,48 +2,58 @@
   <header class="app-header">
     <span class="brand">REEKLO</span>
     <button class="plaza-switch" @click="toggleExplorer">
-      {{ roomStore.currentPlaza?.name || '광장 찾기' }}
+      {{ roomStore.currentPlaza?.name || t('core.ui.findPlaza') }}
       ▾
     </button>
     <div class="header-right">
+      <LanguageSwitcher />
+      <a class="ai-entry" href="/ai/" target="_blank" rel="noopener" :title="t('core.ui.aiTitle')" @click="openAi">{{ t('core.ui.aiLink') }}</a>
       <span class="presence">
         <i :class="{ connected: socketStore.connected }" />
-        {{ displayedCurrentUsers }}명 {{ socketStore.connected ? '연결됨' : '연결 중' }}
+        {{ t('core.presence', { count: displayedCurrentUsers, status: socketStore.connected ? t('core.ui.connected') : t('core.ui.connecting') }) }}
       </span>
-      <button class="gear" title="메뉴" @click="toggleMenu">⚙</button>
+      <button class="gear" :title="t('core.ui.menu')" @click="toggleMenu">⚙</button>
     </div>
 
     <section v-if="showMenu" class="settings-menu">
-      <button @click="openPanel('character')">캐릭터</button>
-      <button @click="openPanel('marketplace')">마켓</button>
-      <button @click="openPanel('guilds')">길드</button>
-      <button @click="openPanel('settings')">설정</button>
-      <button v-if="userStore.user?.role === 'ADMIN'" @click="openAdmin">관리자</button>
-      <button class="power" @click="confirmLogout = true">⏻ 로그아웃</button>
+      <div class="menu-wallet">{{ userStore.isGuest ? t('core.guestName', { name: userStore.user?.nickname ?? '' }) : t('core.wallet', { count: Number(userStore.user?.coin ?? 0).toLocaleString(localeTag()) }) }}</div>
+      <button v-if="userStore.isGuest" @click="requestMembership(t('core.ui.memberFeatures'))">{{ t('core.ui.registerMore') }}</button>
+      <button :disabled="claiming || checkInStatus?.canClaim === false" @click="claimCheckIn">
+        {{ claiming ? t('core.ui.checkInProgress') : checkInStatus?.canClaim === false ? t('core.ui.checkedIn') : t('core.ui.claimCheckIn') }}
+      </button>
+      <button :disabled="movingHome" @click="goToMyPlaza">{{ movingHome ? t('core.ui.moving') : t('core.ui.myPlaza') }}</button>
+      <button @click="openPanel('character')">{{ t('core.ui.character') }}</button>
+      <button @click="openPanel('marketplace')">{{ t('core.ui.market') }}</button>
+      <button @click="openPanel('guilds')">{{ t('core.ui.guilds') }}</button>
+      <button @click="openPanel('settings')">{{ t('core.ui.settings') }}</button>
+      <button v-if="userStore.user?.role === 'ADMIN'" @click="openAdmin">{{ t('core.ui.admin') }}</button>
+      <button class="power" @click="confirmLogout = true">{{ t('core.ui.logoutIcon') }}</button>
+      <p v-if="menuNotice" class="menu-notice" role="status">{{ menuNotice }}</p>
     </section>
 
     <section v-if="showExplorer" class="plaza-explorer">
       <div class="explorer-head">
-        <strong>광장 찾기</strong>
+        <strong>{{ t('core.ui.findPlaza') }}</strong>
         <div>
           <button class="refresh" :disabled="refreshing" @click="loadPlazas">
-            {{ refreshing ? '갱신 중' : '새로고침' }}
+            {{ refreshing ? t('core.ui.refreshing') : t('core.ui.refresh') }}
           </button>
           <button @click="closeExplorer">✕</button>
         </div>
       </div>
       <div class="filters">
-        <input v-model.trim="filters.keyword" placeholder="광장 이름 검색" @keyup.enter="loadPlazas" />
+        <input v-model.trim="filters.keyword" :placeholder="t('core.ui.plazaSearch')" @keyup.enter="loadPlazas" />
         <select v-model="filters.category" @change="loadPlazas">
-          <option value="">전체 카테고리</option>
+          <option value="">{{ t('core.ui.allCategories') }}</option>
           <option v-for="category in roomStore.categories" :key="category.code" :value="category.code">
-            {{ category.name }}
+            {{ categoryLabel(category.code, category.name) }}
           </option>
         </select>
-        <input v-model.trim="filters.tag" placeholder="#태그" @keyup.enter="loadPlazas" />
-        <button class="primary" @click="loadPlazas">검색</button>
+        <input v-model.trim="filters.tag" :placeholder="t('core.ui.tag')" @keyup.enter="loadPlazas" />
+        <button class="primary" @click="loadPlazas">{{ t('core.ui.search') }}</button>
       </div>
       <div class="plaza-list">
+        <p v-if="explorerError" class="access-error" role="alert">{{ explorerError }}</p>
         <button
           v-for="plaza in roomStore.plazas"
           :key="plaza.id"
@@ -56,32 +66,32 @@
             <small>{{ categoryName(plaza.categoryCode) }}</small>
             <em v-for="tag in plaza.tags" :key="tag">#{{ tag }}</em>
           </span>
-          <small>{{ plaza.currentUsers }}/{{ plaza.maxUsers }}명</small>
+          <small>{{ t('core.capacity', { current: plaza.currentUsers, max: plaza.maxUsers }) }}</small>
         </button>
-        <p v-if="!roomStore.plazas.length">조건에 맞는 광장이 없습니다.</p>
+        <p v-if="!roomStore.plazas.length">{{ t('core.ui.noPlazas') }}</p>
       </div>
-      <button class="create-toggle" @click="openCreateModal">+ 새 광장 만들기</button>
+      <button class="create-toggle" @click="openCreateModal">{{ t('core.ui.createPlazaPlus') }}</button>
     </section>
 
     <Teleport to="body">
       <div v-if="showCreate" class="create-backdrop" @click.self="showCreate = false">
         <form class="create-modal" @submit.prevent="createPlaza">
           <div class="create-head">
-            <strong>새 광장 만들기</strong>
+            <strong>{{ t('core.ui.createPlaza') }}</strong>
             <button type="button" @click="showCreate = false">✕</button>
           </div>
-          <input v-model.trim="form.name" maxlength="100" placeholder="광장 이름" required />
+          <input v-model.trim="form.name" maxlength="100" :placeholder="t('core.ui.plazaName')" required />
           <select v-model="form.categoryCode" required>
             <option v-for="category in roomStore.categories" :key="category.code" :value="category.code">
-              {{ category.name }}
+              {{ categoryLabel(category.code, category.name) }}
             </option>
           </select>
-          <input v-model.trim="form.description" maxlength="300" placeholder="광장 소개 (선택)" />
-          <input v-model.trim="form.tagInput" placeholder="#태그 입력 (최대 5개)" />
-          <label>최대 인원 <input v-model.number="form.maxUsers" type="number" min="2" max="100" /></label>
+          <input v-model.trim="form.description" maxlength="300" :placeholder="t('core.ui.plazaDescription')" />
+          <input v-model.trim="form.tagInput" :placeholder="t('core.ui.tagsHint')" />
+          <label>{{ t('core.ui.maxPeople') }} <input v-model.number="form.maxUsers" type="number" min="2" max="100" /></label>
           <label class="secret-toggle">
             <input v-model="form.isPrivate" type="checkbox" />
-            비밀 광장으로 만들기
+            {{ t('core.ui.privatePlaza') }}
           </label>
           <input
             v-if="form.isPrivate"
@@ -90,12 +100,12 @@
             minlength="4"
             maxlength="30"
             autocomplete="new-password"
-            placeholder="입장 비밀번호 (4~30자)"
+            :placeholder="t('core.ui.entryPassword')"
             required
           />
           <div class="create-actions">
-            <button type="button" @click="showCreate = false">취소</button>
-            <button class="primary" type="submit">만들고 입장</button>
+            <button type="button" @click="showCreate = false">{{ t('core.ui.cancel') }}</button>
+            <button class="primary" type="submit">{{ t('core.ui.createAndEnter') }}</button>
           </div>
         </form>
       </div>
@@ -106,30 +116,30 @@
             <strong>🔒 {{ accessPlaza.name }}</strong>
             <button type="button" @click="closeAccessModal">✕</button>
           </div>
-          <p>입장 비밀번호를 입력해 주세요.</p>
+          <p>{{ t('core.ui.enterPassword') }}</p>
           <input
             v-model="accessPassword"
             type="password"
             maxlength="30"
             autocomplete="current-password"
-            placeholder="비밀번호"
+            :placeholder="t('core.ui.password')"
             required
             autofocus
           />
           <small v-if="accessError" class="access-error">{{ accessError }}</small>
           <div class="create-actions">
-            <button type="button" @click="closeAccessModal">취소</button>
-            <button class="primary" type="submit">입장</button>
+            <button type="button" @click="closeAccessModal">{{ t('core.ui.cancel') }}</button>
+            <button class="primary" type="submit">{{ t('core.ui.enter') }}</button>
           </div>
         </form>
       </div>
 
       <div v-if="confirmLogout" class="confirm-backdrop" @click.self="confirmLogout = false">
         <div class="logout-confirm">
-          <strong>로그아웃할까요?</strong>
+          <strong>{{ t('core.ui.logoutConfirm') }}</strong>
           <div>
-            <button class="danger" @click="logout">로그아웃</button>
-            <button @click="confirmLogout = false">취소</button>
+            <button class="danger" @click="logout">{{ t('core.ui.logout') }}</button>
+            <button @click="confirmLogout = false">{{ t('core.ui.cancel') }}</button>
           </div>
         </div>
       </div>
@@ -138,11 +148,17 @@
 </template>
 
 <script setup>
-import { computed, onUnmounted, reactive, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n({ useScope: 'global' })
+import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useRoomStore } from '@/stores/roomStore'
 import { useUserStore } from '@/stores/userStore'
 import { useSocketStore } from '@/stores/socketStore'
+import api from '@/services/api'
+import { requestMembership } from '@/services/authSession'
+import { categoryLabel, localeTag, translateServerMessage } from '@/i18n'
+import LanguageSwitcher from '@/components/LanguageSwitcher.vue'
 
 const router = useRouter()
 const roomStore = useRoomStore()
@@ -156,6 +172,11 @@ const accessPlaza = ref(null)
 const accessPassword = ref('')
 const accessError = ref('')
 const refreshing = ref(false)
+const movingHome = ref(false)
+const claiming = ref(false)
+const checkInStatus = ref(null)
+const menuNotice = ref('')
+const explorerError = ref('')
 let refreshTimer = null
 const filters = reactive({ category: '', keyword: '', tag: '', onlyJoinable: true })
 const form = reactive({
@@ -169,7 +190,9 @@ async function toggleExplorer() {
   showMenu.value = false
   showExplorer.value = !showExplorer.value
   if (showExplorer.value) {
-    await Promise.all([roomStore.fetchCategories(), loadPlazas()])
+    await Promise.all([roomStore.fetchCategories().catch(() => {
+      explorerError.value = t('core.ui.categoriesFailed')
+    }), loadPlazas()])
     if (showExplorer.value) refreshTimer = setInterval(loadPlazas, 10000)
   } else {
     stopRefresh()
@@ -179,11 +202,60 @@ async function toggleExplorer() {
 function toggleMenu() {
   closeExplorer()
   showMenu.value = !showMenu.value
+  if (showMenu.value) refreshCheckIn()
 }
+
+async function refreshCheckIn() {
+  if (userStore.isGuest) return
+  try {
+    const res = await api.get('/api/users/me/checkin')
+    checkInStatus.value = res.data.data
+    if (userStore.user) userStore.user.coin = res.data.data.coin
+  } catch { /* The claim action remains available for a retry. */ }
+}
+
+async function claimCheckIn() {
+  if (userStore.isGuest) { requestMembership(t('core.ui.attendanceReward')); return }
+  if (claiming.value) return
+  claiming.value = true
+  menuNotice.value = ''
+  try {
+    const res = await api.post('/api/users/me/checkin')
+    const result = res.data.data
+    checkInStatus.value = { ...checkInStatus.value, canClaim: false, coin: result.coin }
+    if (userStore.user) userStore.user.coin = result.coin
+    menuNotice.value = translateServerMessage(result.message, t('core.ui.checkedIn'))
+  } catch (error) {
+    menuNotice.value = translateServerMessage(error.response?.data?.message, t('core.ui.checkInFailed'))
+  } finally {
+    claiming.value = false
+  }
+}
+
+async function goToMyPlaza() {
+  if (userStore.isGuest) { requestMembership(t('core.ui.myPlazaFeature')); return }
+  if (movingHome.value) return
+  movingHome.value = true
+  menuNotice.value = ''
+  try {
+    const plaza = await roomStore.getMyPlaza()
+    await router.push({ name: 'Plaza', params: { id: plaza.id } })
+    showMenu.value = false
+  } catch (error) {
+    menuNotice.value = translateServerMessage(error.response?.data?.message, t('core.ui.myPlazaFailed'))
+  } finally {
+    movingHome.value = false
+  }
+}
+
+onMounted(() => {
+  if (!userStore.user) userStore.fetchMe().catch(() => {})
+})
 
 async function loadPlazas() {
   if (refreshing.value) return
   refreshing.value = true
+  explorerError.value = ''
   try {
     await roomStore.fetchPlazas({
       category: filters.category || undefined,
@@ -191,6 +263,8 @@ async function loadPlazas() {
       tag: filters.tag || undefined,
       onlyJoinable: true,
     })
+  } catch (error) {
+    explorerError.value = translateServerMessage(error.response?.data?.message, t('core.ui.plazasFailed'))
   } finally {
     refreshing.value = false
   }
@@ -207,13 +281,14 @@ function closeExplorer() {
 }
 
 function openCreateModal() {
+  if (userStore.isGuest) { requestMembership(t('core.ui.createPlazaFeature')); return }
   closeExplorer()
   showMenu.value = false
   showCreate.value = true
 }
 
 function categoryName(code) {
-  return roomStore.categories.find(category => category.code === code)?.name ?? ''
+  return categoryLabel(code, roomStore.categories.find(category => category.code === code)?.name ?? '')
 }
 
 async function completeMoveToPlaza(id) {
@@ -224,6 +299,7 @@ async function completeMoveToPlaza(id) {
 
 async function moveToPlaza(plaza) {
   if (plaza.isPrivate) {
+    if (userStore.isGuest) { requestMembership(t('core.ui.privatePlazaFeature')); return }
     if (String(plaza.ownerId) === String(userStore.user?.id)) {
       await roomStore.requestPlazaAccess(plaza.id)
       await completeMoveToPlaza(plaza.id)
@@ -252,7 +328,7 @@ async function enterPrivatePlaza() {
     closeAccessModal()
     await completeMoveToPlaza(id)
   } catch (error) {
-    accessError.value = error.response?.data?.message ?? '비밀번호를 확인해 주세요.'
+    accessError.value = translateServerMessage(error.response?.data?.message, t('core.ui.checkPassword'))
   }
 }
 
@@ -268,12 +344,15 @@ async function createPlaza() {
 }
 
 async function openPanel(panel) {
+  if (userStore.isGuest) { requestMembership(({character:t('core.ui.customizeCharacter'), marketplace:t('core.ui.market'), guilds:t('core.ui.guilds'), settings:t('core.ui.settings')})[panel]); return }
   let plazaId = roomStore.currentPlaza?.id
   if (!plazaId) plazaId = (await roomStore.assignPlaza()).id
   closeExplorer()
   showMenu.value = false
   router.push({ name: 'Plaza', params: { id: plazaId }, query: { panel } })
 }
+
+function openAi(event) { if (userStore.isGuest) { event.preventDefault(); requestMembership(t('core.ui.aiChat')) } }
 
 function openAdmin() {
   closeExplorer()
@@ -299,6 +378,10 @@ function logout() {
 button, input, select { font: inherit; }
 button { border: 0; color: #e7f7ff; background: transparent; cursor: pointer; }
 .brand { justify-self: start; color: #38bdf8; font-weight: 900; font-size: 18px; }
+.ai-entry { display: inline-flex; align-items: center; white-space: nowrap; padding: 7px 11px; border: 1px solid #38bdf870; border-radius: 8px; background: #0c4a6e66; color: #bae6fd; text-decoration: none; font-size: 14px; font-weight: 700; }
+.ai-entry:hover { background: #075985; color: white; }
+.ai-entry:focus-visible { outline: 2px solid #7dd3fc; outline-offset: 3px; }
+@media(max-width:520px){.ai-entry{padding:7px;font-size:13px}.header-right{gap:5px}.header-right .presence{display:none}}
 .plaza-switch {
   justify-self: center; min-width: 0; max-width: 320px; padding: 7px 12px;
   border-radius: 8px; background: rgba(255,255,255,.08);
@@ -317,6 +400,9 @@ button { border: 0; color: #e7f7ff; background: transparent; cursor: pointer; }
 }
 .settings-menu button { padding: 10px 12px; text-align: left; border-radius: 7px; }
 .settings-menu button:hover { background: rgba(56,189,248,.14); }
+.settings-menu button:disabled { opacity: .5; cursor: default; }
+.menu-wallet { padding: 9px 12px; color: #fde68a; border-bottom: 1px solid #334155; }
+.menu-notice { margin: 4px 8px; color: #bae6fd; font-size: 12px; line-height: 1.5; }
 .settings-menu .power { margin-top: 5px; border-top: 1px solid #334155; color: #fca5a5; }
 .plaza-explorer {
   position: absolute; top: 58px; left: 50%; transform: translateX(-50%);
@@ -392,6 +478,9 @@ input, select {
   .plaza-switch { max-width: 180px; font-size: 11px; padding: 7px 6px; }
   .presence { font-size: 10px; }
   .gear { font-size: 22px; padding: 4px; }
+  .header-right { gap: 3px; }
+  .presence { display: none; }
+  .plaza-switch { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .plaza-explorer { width: calc(100vw - 16px); }
 }
 </style>

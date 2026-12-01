@@ -2,8 +2,9 @@
   <div class="character-view">
     <!-- 헤더 -->
     <header class="header">
-      <h2 class="title">캐릭터 락커룸</h2>
+      <h2 class="title">{{ t('customize.locker') }}</h2>
       <span class="nickname">@{{ userStore.user?.nickname }}</span>
+      <button class="btn-bone" @click="openMarket">{{ t('customize.viewMarket') }}</button>
     </header>
 
     <div class="main-layout">
@@ -59,14 +60,14 @@
         <!-- 뼈대 조정 툴바 -->
         <div class="bone-toolbar">
           <button class="btn-bone" :class="{ active: editSkeleton }" @click="editSkeleton = !editSkeleton">
-            🦴 뼈대 조정
+            {{ t('customize.adjustRig') }}
           </button>
           <button v-if="editSkeleton && hasRigChanges" class="btn-bone reset" @click="resetRigPivots">
-            기본값으로
+            {{ t('customize.resetDefaults') }}
           </button>
         </div>
         <p v-if="editSkeleton" class="bone-hint">
-          관절 점을 드래그하세요 — 걷기 애니메이션 회전축이 바뀝니다 (저장하기로 적용)
+          {{ t('customize.rigHint') }}
         </p>
 
         <!-- 현재 장착 요약 -->
@@ -81,14 +82,14 @@
             <span class="summary-icon">{{ cat.icon }}</span>
             <span class="summary-label">{{ cat.label }}</span>
             <span class="summary-name">
-              {{ getEquippedPart(cat.value)?.name ?? (BASE_PARTS[cat.value] ? '기본' : '없음') }}
+              {{ getEquippedPart(cat.value)?.name ?? (BASE_PARTS[cat.value] ? t('customize.default') : t('customize.none')) }}
             </span>
           </div>
         </div>
 
         <!-- 부위별 레이어 순서 -->
         <div class="layer-panel">
-          <div class="layer-title">레이어 순서 <span class="layer-hint">(위 = 앞)</span></div>
+          <div class="layer-title">{{ t('customize.layerOrder') }} <span class="layer-hint">{{ t('customize.layerHint') }}</span></div>
           <div v-for="(slot, i) in layersFrontFirst" :key="slot" class="layer-row">
             <span class="layer-name">{{ catMeta(slot).icon }} {{ catMeta(slot).label }}</span>
             <span class="layer-btns">
@@ -98,9 +99,12 @@
           </div>
         </div>
 
-        <button class="btn-save" :disabled="saving" @click="handleSave">
-          {{ saving ? '저장 중...' : '저장하기' }}
+        <p class="bone-hint">{{ t('customize.previewNote') }}</p>
+        <p v-if="unownedPreview" class="bone-hint">{{ t('customize.unownedPreview') }}</p>
+        <button class="btn-save" :disabled="saving || loading || !!loadError || unownedPreview" @click="handleSave">
+          {{ saving ? t('customize.saving') : t('customize.saveLook') }}
         </button>
+        <button class="btn-bone" :disabled="saving || loading" @click="characterStore.discardDraft()">{{ t('customize.revertLook') }}</button>
         <p v-if="saveMessage" class="save-msg" :class="{ error: saveError }">
           {{ saveMessage }}
         </p>
@@ -109,12 +113,13 @@
       <!-- 오른쪽: 파츠 목록 -->
       <section class="parts-panel">
         <div class="panel-header">
-          <h3>{{ currentCategory.label }} 파츠</h3>
-          <button class="btn-upload" @click="showUploadModal = true">+ 업로드</button>
+          <h3>{{ t('customize.partsForCategory', { category: currentCategory.label }) }}</h3>
+          <button class="btn-upload" @click="showUploadModal = true">{{ t('customize.upload') }}</button>
         </div>
+        <p class="publication-note">{{ t('customize.publicationNote') }}</p>
 
-        <div v-if="loading" class="loading-msg">불러오는 중...</div>
-
+        <div v-if="loading" class="loading-msg">{{ t('customize.loading') }}</div>
+        <div v-else-if="loadError" class="loading-msg" role="alert">{{ loadError }} <button class="btn-bone" @click="loadCharacter">{{ t('customize.retry') }}</button></div>
         <div v-else class="parts-grid" :key="selectedCategory">
           <!-- 기본 파츠 카드 (삭제 불가, 장착 해제 = 기본으로 복귀) -->
           <div
@@ -124,10 +129,10 @@
             :style="{ '--i': 0 }"
             @click="unequip(selectedCategory)"
           >
-            <span class="base-tag">기본</span>
+            <span class="base-tag">{{ t('customize.default') }}</span>
             <img :src="BASE_PARTS[selectedCategory].url" class="part-img" alt="" />
             <div class="part-name">{{ BASE_PARTS[selectedCategory].name }}</div>
-            <div v-if="!getEquippedPart(selectedCategory)" class="equipped-badge">장착중</div>
+            <div v-if="!getEquippedPart(selectedCategory)" class="equipped-badge">{{ t('customize.preview') }}</div>
           </div>
           <!-- 기본 파츠가 없는 슬롯(악세서리)은 '없음' 카드 -->
           <div
@@ -138,8 +143,8 @@
             @click="unequip(selectedCategory)"
           >
             <div class="part-img-placeholder">✕</div>
-            <div class="part-name">없음</div>
-            <div v-if="!getEquippedPart(selectedCategory)" class="equipped-badge">장착중</div>
+            <div class="part-name">{{ t('customize.none') }}</div>
+            <div v-if="!getEquippedPart(selectedCategory)" class="equipped-badge">{{ t('customize.preview') }}</div>
           </div>
 
           <div
@@ -154,21 +159,27 @@
             <img v-if="part.imageUrl" :src="part.imageUrl" class="part-img" alt="" />
             <div v-else class="part-img-placeholder">{{ currentCategory.icon }}</div>
             <div class="part-name">{{ part.name }}</div>
-            <div v-if="isEquipped(part)" class="equipped-badge">장착중</div>
+            <small>{{ isMine(part) ? (part.isPublic ? t('customize.myPublic') : t('customize.myPrivate')) : characterStore.canEquip(part, userStore.user?.id) ? (part.price === 0 && part.isPublic ? t('customize.free') : t('customize.owned')) : t('customize.unownedPrice', { price: n(part.price) }) }}</small>
+            <div v-if="isEquipped(part)" class="equipped-badge">{{ t('customize.preview') }}</div>
+            <button v-if="isMine(part)" class="publish-btn" :disabled="publicationBusy !== null" @click.stop="togglePublication(part)" @dblclick.stop>
+              {{ publicationBusy === part.id ? t('customize.changing') : part.isPublic ? t('customize.unpublish') : t('customize.publish') }}
+            </button>
             <!-- 내가 만든 파츠만 삭제 가능 (두 번 눌러 확정) -->
             <button
               v-if="isMine(part)"
               class="btn-delete"
+              :title="t('customize.deleteTitle')"
               :class="{ confirm: pendingDeleteId === part.id }"
               @click.stop="handleDelete(part)"
+              @dblclick.stop
             >
-              {{ pendingDeleteId === part.id ? '확인?' : '🗑' }}
+              {{ pendingDeleteId === part.id ? t('customize.confirmDelete') : t('customize.delete') }}
             </button>
           </div>
 
           <div v-if="filteredParts.length === 0 && !BASE_PARTS[selectedCategory]" class="empty-msg">
-            이 카테고리에 파츠가 없습니다.<br/>
-            <button class="link-btn" @click="showUploadModal = true">파츠를 업로드해보세요</button>
+            {{ t('customize.emptyCategory') }}<br/>
+            <button class="link-btn" @click="showUploadModal = true">{{ t('customize.uploadPrompt') }}</button>
           </div>
         </div>
       </section>
@@ -177,7 +188,8 @@
     <!-- 업로드 모달 (정렬 에디터 포함) -->
     <div v-if="showUploadModal" class="modal-overlay" @click.self="closeUpload">
       <div class="modal" :class="{ wide: editorImg }">
-        <h3>{{ editingPart ? '파츠 수정' : '새 파츠 추가' }}</h3>
+        <h3>{{ editingPart ? t('customize.editPart') : t('customize.newPart') }}</h3>
+        <p class="publication-note">{{ editingPart?.isPublic ? t('customize.publicEditNote') : t('customize.privateEditNote') }}</p>
 
         <div class="upload-body">
           <!-- 정렬 에디터 — 파일 선택 후 표시 -->
@@ -238,24 +250,24 @@
 
           <div class="upload-fields">
             <div class="form-group">
-              <label>이미지 파일</label>
+              <label>{{ t('customize.imageFile') }}</label>
               <input type="file" accept="image/*" @change="onFileChange" />
-              <span class="form-hint">{{ editingPart ? '이미지를 바꾸려면 새 파일을 선택하세요' : '아무 위치/크기로 그린 이미지여도 OK — 직접 맞춰서 올려요' }}</span>
+              <span class="form-hint">{{ editingPart ? t('customize.replaceImageHint') : t('customize.imageHint') }}</span>
             </div>
             <div class="form-group">
-              <label>파츠 이름</label>
-              <input v-model="uploadForm.name" type="text" placeholder="예: 멋진 헬멧" />
+              <label>{{ t('customize.partName') }}</label>
+              <input v-model="uploadForm.name" type="text" :placeholder="t('customize.namePlaceholder')" />
             </div>
             <div class="form-group">
-              <label>파츠 타입</label>
-              <select v-model="uploadForm.partType">
+              <label>{{ t('customize.partType') }}</label>
+              <select v-model="uploadForm.partType" :disabled="!!editingPart">
                 <option v-for="cat in categories" :key="cat.value" :value="cat.value">
                   {{ cat.icon }} {{ cat.label }}
                 </option>
               </select>
             </div>
             <div class="form-group">
-              <label>가격</label>
+              <label>{{ t('customize.marketPrice') }}</label>
               <input v-model.number="uploadForm.price" type="number" min="0" step="1" />
             </div>
 
@@ -266,36 +278,36 @@
                 :class="{ active: pinMode }"
                 @click="togglePinMode"
               >
-                {{ pinMode ? '✕ 핀 찍기 취소' : '📌 졸라맨에 맞추기' }}
+                {{ pinMode ? t('customize.cancelPins') : t('customize.fitSkeleton') }}
               </button>
               <p v-if="activeBone" class="pin-guide">
                 <span class="dot start"></span> {{ activeBone.label[0] }} →
                 <span class="dot tip"></span> {{ activeBone.label[1] }}
-                순서로 그림 위를 클릭하면 뼈대에 자동으로 맞춰져요
+                {{ t('customize.pinGuide') }}
               </p>
               <div class="form-group">
-                <label>크기 — {{ Math.round(editor.scale * 100) }}%</label>
+                <label>{{ t('customize.scale', { value: n(Math.round(editor.scale * 100)) }) }}</label>
                 <input type="range" min="0.05" max="3" step="0.01" v-model.number="editor.scale" />
               </div>
               <div class="form-group">
-                <label>회전 — {{ editor.rotation }}°</label>
+                <label>{{ t('customize.rotation', { value: n(editor.rotation) }) }}</label>
                 <input type="range" min="-180" max="180" step="1" v-model.number="editor.rotation" />
               </div>
               <div class="editor-actions">
-                <button class="btn-mini" @click="fitImage">처음 크기로</button>
-                <button class="btn-mini" @click="fillImage">규격대로 채우기</button>
-                <button v-if="boneOverride" class="btn-mini" @click="boneOverride = null">관절 초기화</button>
+                <button class="btn-mini" @click="fitImage">{{ t('customize.initialSize') }}</button>
+                <button class="btn-mini" @click="fillImage">{{ t('customize.fillCanvas') }}</button>
+                <button v-if="boneOverride" class="btn-mini" @click="boneOverride = null">{{ t('customize.resetJoints') }}</button>
               </div>
               <label class="ghost-toggle">
-                <input type="checkbox" v-model="showGhost" /> 기본 캐릭터 겹쳐보기
+                <input type="checkbox" v-model="showGhost" /> {{ t('customize.ghost') }}
               </label>
             </template>
 
             <p v-if="uploadError" class="error-msg">{{ uploadError }}</p>
             <div class="modal-actions">
-              <button class="btn-cancel" @click="closeUpload">취소</button>
+              <button class="btn-cancel" @click="closeUpload">{{ t('customize.cancel') }}</button>
               <button class="btn-confirm" :disabled="uploading" @click="handleUpload">
-                {{ uploading ? '저장 중...' : (editingPart ? '수정 저장' : '추가하기') }}
+                {{ uploading ? t('customize.saving') : (editingPart ? t('customize.saveEdits') : t('customize.add')) }}
               </button>
             </div>
           </div>
@@ -306,34 +318,38 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted, nextTick } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { translateServerMessage } from '@/i18n'
+import { useRoute, useRouter } from 'vue-router'
 import { useCharacterStore } from '@/stores/characterStore'
 import { useUserStore } from '@/stores/userStore'
 import { RIG_SPEC } from '@/game/rigSpec'
+import { BASE_SLOTS, basePartUrl } from '@/game/baseAppearance'
 
+const { t, n } = useI18n({ useScope: 'global' })
 const characterStore = useCharacterStore()
 const userStore = useUserStore()
+const route = useRoute()
+const router = useRouter()
+function openMarket() {
+  if (route.name === 'Plaza') router.replace({ query: { ...route.query, panel: 'marketplace' } })
+  else router.push('/marketplace')
+}
+const loadError = ref('')
 
-const categories = [
-  { label: '머리',     value: 'HEAD',      icon: '🎭' },
-  { label: '몸통',     value: 'BODY',      icon: '👕' },
-  { label: '왼팔',     value: 'ARM_L',     icon: '💪' },
-  { label: '오른팔',   value: 'ARM_R',     icon: '🦾' },
-  { label: '왼다리',   value: 'LEG_L',     icon: '👖' },
-  { label: '오른다리', value: 'LEG_R',     icon: '🦵' },
-  { label: '악세서리', value: 'ACCESSORY', icon: '✨' }
-]
+const categories = computed(() => [
+  { label: t('customize.head'),     value: 'HEAD',      icon: '🎭' },
+  { label: t('customize.body'),     value: 'BODY',      icon: '👕' },
+  { label: t('customize.armL'),     value: 'ARM_L',     icon: '💪' },
+  { label: t('customize.armR'),   value: 'ARM_R',     icon: '🦾' },
+  { label: t('customize.legL'),   value: 'LEG_L',     icon: '👖' },
+  { label: t('customize.legR'), value: 'LEG_R',     icon: '🦵' },
+  { label: t('customize.accessory'), value: 'ACCESSORY', icon: '✨' }
+])
 
 // 기본(베이스) 파츠 — 인게임 리그가 빈 슬롯에 쓰는 그 이미지. 삭제 불가.
-const BASE_PARTS = {
-  HEAD:  { name: '기본 머리',     url: '/character/base/head.png' },
-  BODY:  { name: '기본 몸통',     url: '/character/base/body.png' },
-  ARM_L: { name: '기본 왼팔',     url: '/character/base/left_arm.png' },
-  ARM_R: { name: '기본 오른팔',   url: '/character/base/right_arm.png' },
-  LEG_L: { name: '기본 왼다리',   url: '/character/base/left_leg.png' },
-  LEG_R: { name: '기본 오른다리', url: '/character/base/right_leg.png' }
-  // ACCESSORY: 기본 파츠 없음
-}
+const BASE_PARTS = computed(() => Object.fromEntries(Object.entries(BASE_SLOTS).map(([type, slot]) => [type, { name: t('customize.defaultPart', { category: categories.value.find(item => item.value === type)?.label ?? '' }), url: basePartUrl(slot) }])))
 
 const selectedCategory = ref('HEAD')
 const loading = ref(false)
@@ -341,6 +357,7 @@ const saving = ref(false)
 const saveMessage = ref('')
 const saveError = ref(false)
 const pendingDeleteId = ref(null)
+const publicationBusy = ref(null)
 let pendingDeleteTimer = null
 
 const showUploadModal = ref(false)
@@ -356,15 +373,15 @@ const CANVAS_H = RIG_SPEC.canvasHeight
 
 // 졸라맨 뼈대 — from은 rigSpec 관절 피벗(고정), to는 기본 파츠에서 측정한 끝점.
 // 사용자가 그림 위에 [관절, 끝] 핀 2개를 찍으면 이 선분에 자동 정합한다.
-const BONES = {
-  HEAD:  { from: [182, 229], to: [182, 46],  label: ['목(턱 밑)', '정수리'] },
-  BODY:  { from: [182, 229], to: [179, 318], label: ['목', '골반(다리 시작)'] },
-  ARM_L: { from: [150, 219], to: [142, 310], label: ['어깨', '손끝'] },
-  ARM_R: { from: [214, 215], to: [236, 306], label: ['어깨', '손끝'] },
-  LEG_L: { from: [148, 309], to: [133, 424], label: ['골반(다리 시작)', '발끝'] },
-  LEG_R: { from: [210, 326], to: [198, 433], label: ['골반(다리 시작)', '발끝'] }
+const BONES = computed(() => ({
+  HEAD:  { from: [182, 229], to: [182, 46],  label: [t('customize.neckUnderChin'), t('customize.crown')] },
+  BODY:  { from: [182, 229], to: [179, 318], label: [t('customize.neck'), t('customize.hip')] },
+  ARM_L: { from: [150, 219], to: [142, 310], label: [t('customize.shoulder'), t('customize.fingertips')] },
+  ARM_R: { from: [214, 215], to: [236, 306], label: [t('customize.shoulder'), t('customize.fingertips')] },
+  LEG_L: { from: [148, 309], to: [133, 424], label: [t('customize.hip'), t('customize.toes')] },
+  LEG_R: { from: [210, 326], to: [198, 433], label: [t('customize.hip'), t('customize.toes')] }
   // ACCESSORY: 뼈 없음 — 고스트 보고 자유 배치
-}
+}))
 const HEAD_CIRCLE = { cx: 182, cy: 149, r: 85 }
 
 const editorImg = ref(null)   // HTMLImageElement
@@ -378,13 +395,13 @@ let dragOrigin = null
 let editorObjectUrl = null
 
 const ghostLayers = computed(() =>
-  LAYER_ORDER.map(slot => BASE_PARTS[slot]?.url).filter(Boolean)
+  LAYER_ORDER.map(slot => BASE_PARTS.value[slot]?.url).filter(Boolean)
 )
 
 // 사용자 뼈대 조정값(rigPivots)을 반영한 졸라맨 — 관절을 옮기면 뼈 전체가 평행이동
 const effectiveBones = computed(() => {
   const out = {}
-  for (const [slot, bone] of Object.entries(BONES)) {
+  for (const [slot, bone] of Object.entries(BONES.value)) {
     const p = characterStore.rigPivots[slot]
     if (!p) { out[slot] = bone; continue }
     const dx = p.x - bone.from[0]
@@ -443,11 +460,11 @@ function onRigUp() {
 const alignHint = computed(() => {
   if (pinMode.value && activeBone.value) {
     const [a, b] = activeBone.value.label
-    if (pins.value.length === 0) return `① 그림에서 "${a}" 위치를 클릭하세요`
-    return `② 그림에서 "${b}" 위치를 클릭하세요`
+    if (pins.value.length === 0) return t('customize.firstPin', { point: a })
+    return t('customize.secondPin', { point: b })
   }
-  if (pins.value.length === 2) return '뼈대에 맞춰졌어요 — 드래그/슬라이더로 미세조정'
-  return '드래그 이동 · 휠 줌 · 🟡/🩷 관절 원도 드래그로 옮길 수 있어요'
+  if (pins.value.length === 2) return t('customize.aligned')
+  return t('customize.alignHint')
 })
 
 // 파츠 타입을 바꾸면 핀/관절 조정 초기화
@@ -673,17 +690,22 @@ async function openPartEditor(part) {
       }
     }
   }
-  img.onerror = () => { uploadError.value = '기존 파츠 이미지를 불러오지 못했습니다.' }
+  img.onerror = () => { uploadError.value = t('customize.imageLoadError') }
   img.src = part.imageUrl
 }
 
 const currentCategory = computed(() =>
-  categories.find(c => c.value === selectedCategory.value)
+  categories.value.find(c => c.value === selectedCategory.value)
 )
 
 const filteredParts = computed(() =>
   characterStore.parts.filter(p => p.partType === selectedCategory.value)
 )
+const unownedPreview = computed(() => Object.values(characterStore.preset).some(id => {
+  if (id == null) return false
+  const part = characterStore.parts.find(p => String(p.id) === String(id))
+  return !part || !characterStore.canEquip(part, userStore.user?.id)
+}))
 
 const SLOT_KEY_MAP = {
   HEAD:      'headPartId',
@@ -704,7 +726,7 @@ function isEquipped(part) {
 }
 
 function isMine(part) {
-  return part.creatorId === userStore.user?.id
+  return String(part.creatorId) === String(userStore.user?.id)
 }
 
 function getEquippedPart(partType) {
@@ -736,8 +758,24 @@ async function handleDelete(part) {
     await characterStore.deletePart(part.id)
   } catch (e) {
     saveError.value = true
-    saveMessage.value = '삭제 실패: ' + (e.response?.data?.message || e.message)
+    saveMessage.value = t('customize.deleteFailed', { message: translateServerMessage(e.response?.data?.message || e.message, t('customize.deleteFallback')) })
     setTimeout(() => { saveMessage.value = '' }, 3000)
+  }
+}
+
+async function togglePublication(part) {
+  if (publicationBusy.value !== null || !isMine(part)) return
+  publicationBusy.value = part.id
+  saveMessage.value = ''
+  saveError.value = false
+  try {
+    const updated = await characterStore.setPublication(part.id, !part.isPublic)
+    saveMessage.value = updated.isPublic ? t('customize.published') : t('customize.unpublished')
+  } catch (e) {
+    saveError.value = true
+    saveMessage.value = translateServerMessage(e.response?.data?.message, t('customize.publicationError'))
+  } finally {
+    publicationBusy.value = null
   }
 }
 
@@ -751,9 +789,9 @@ const layeredImages = computed(() => {
       const partId = characterStore.preset[SLOT_KEY_MAP[slot]]
       if (partId) {
         return characterStore.parts.find(p => p.id === partId)?.imageUrl
-          ?? BASE_PARTS[slot]?.url ?? null
+          ?? BASE_PARTS.value[slot]?.url ?? null
       }
-      return BASE_PARTS[slot]?.url ?? null
+      return BASE_PARTS.value[slot]?.url ?? null
     })
     .filter(Boolean)
 })
@@ -762,7 +800,7 @@ const layeredImages = computed(() => {
 const layersFrontFirst = computed(() => [...characterStore.layerOrder].reverse())
 
 function catMeta(type) {
-  return categories.find(c => c.value === type)
+  return categories.value.find(c => c.value === type)
 }
 
 // dir +1 = 앞으로(배열 뒤쪽), -1 = 뒤로
@@ -776,15 +814,16 @@ function moveLayer(slot, dir) {
 }
 
 async function handleSave() {
+  if (saving.value || loading.value || loadError.value || unownedPreview.value) return
   saving.value = true
   saveMessage.value = ''
   saveError.value = false
   try {
     await characterStore.savePreset({ ...characterStore.preset })
-    saveMessage.value = '저장되었습니다!'
+    saveMessage.value = t('customize.saved')
   } catch (e) {
     saveError.value = true
-    saveMessage.value = '저장 실패: ' + (e.response?.data?.message || e.message)
+    saveMessage.value = t('customize.saveFailed', { message: translateServerMessage(e.response?.data?.message || e.message, t('customize.saveFallback')) })
   } finally {
     saving.value = false
     setTimeout(() => { saveMessage.value = '' }, 3000)
@@ -810,8 +849,8 @@ function onFileChange(e) {
 
 async function handleUpload() {
   uploadError.value = ''
-  if (!editingPart.value && !uploadForm.value.file) { uploadError.value = '파일을 선택해주세요.'; return }
-  if (!uploadForm.value.name.trim()) { uploadError.value = '이름을 입력해주세요.'; return }
+  if (!editingPart.value && !uploadForm.value.file) { uploadError.value = t('customize.selectFile'); return }
+  if (!uploadForm.value.name.trim()) { uploadError.value = t('customize.enterName'); return }
   uploading.value = true
   try {
     // 에디터에서 맞춘 위치/크기/회전을 표준 규격 캔버스에 구워서 업로드
@@ -837,26 +876,34 @@ async function handleUpload() {
     selectedCategory.value = newPart.partType
     closeUpload()
   } catch (e) {
-    uploadError.value = '업로드 실패: ' + (e.response?.data?.message || e.message)
+    uploadError.value = t('customize.uploadFailed', { message: translateServerMessage(e.response?.data?.message || e.message, t('customize.uploadFallback')) })
   } finally {
     uploading.value = false
   }
 }
 
-onMounted(async () => {
+async function loadCharacter() {
   loading.value = true
-  if (!userStore.user) {
-    try { await userStore.fetchMe() } catch {}
+  loadError.value = ''
+  try {
+    await Promise.all([userStore.fetchMe(), characterStore.fetchParts(), characterStore.fetchInventory(), characterStore.fetchPreset()])
+  } catch (e) {
+    loadError.value = translateServerMessage(e.response?.data?.message, t('customize.loadCharacterError'))
+  } finally {
+    loading.value = false
   }
-  await Promise.all([
-    characterStore.fetchParts(),
-    characterStore.fetchPreset()
-  ])
-  loading.value = false
+}
+onMounted(loadCharacter)
+onUnmounted(() => {
+  clearTimeout(pendingDeleteTimer)
+  characterStore.discardDraft()
 })
 </script>
 
 <style scoped>
+.publication-note { font-size: 12px; line-height: 1.6; color: #9db3c5; margin: 10px 0; }
+.publish-btn { display: block; width: 100%; margin-top: 7px; padding: 7px; border: 1px solid #3d647a; border-radius: 7px; color: #bcecff; background: #153044; cursor: pointer; font-size: 12px; }
+.publish-btn:disabled { opacity: .55; cursor: default; }
 .character-view {
   --bg-deep:   #0b1118;
   --bg-panel:  rgba(17, 26, 36, .72);

@@ -1,6 +1,6 @@
 <template>
   <!-- 플로팅 버튼 (어느 화면에서나 상시 표시) -->
-  <button class="friends-fab" :class="{ 'is-open': open }" @click="open = !open" title="친구">
+  <button class="friends-fab" :class="{ 'is-open': open }" @click="open = !open" :title="t('world.friends')">
     👥
     <span v-if="friendStore.totalUnread > 0" class="badge">{{ friendStore.totalUnread }}</span>
   </button>
@@ -13,12 +13,13 @@
   <!-- 받은 초대 카드 (참가/거절) -->
   <div class="invite-stack">
     <div v-for="iv in friendStore.invites" :key="iv.id" class="invite-card">
-      <div class="invite-text">
-        🔔 <b>{{ iv.fromNickname }}</b>님이 {{ iv.kind === 'room' ? '방' : '광장' }}<span v-if="iv.targetName"> "{{ iv.targetName }}"</span>에 초대했어요
-      </div>
+      <i18n-t keypath="world.invitedToPlace" tag="div" class="invite-text" scope="global">
+        <template #nickname><b>{{ iv.fromNickname }}</b></template>
+        <template #place>{{ iv.kind === 'room' ? t('world.room') : t('world.plaza') }}<span v-if="iv.targetName"> "{{ iv.targetName }}"</span></template>
+      </i18n-t>
       <div class="invite-actions">
-        <button class="ok" @click="acceptInvite(iv)">참가</button>
-        <button @click="friendStore.dismissInvite(iv.id)">거절</button>
+        <button class="ok" @click="acceptInvite(iv)">{{ t('world.join2') }}</button>
+        <button @click="friendStore.dismissInvite(iv.id)">{{ t('world.decline') }}</button>
       </div>
     </div>
   </div>
@@ -32,90 +33,97 @@
           <h3>{{ whisperTarget.nickname }}</h3>
           <button class="icon-btn" @click="open = false">✕</button>
         </div>
-        <div ref="threadEl" class="whisper-thread">
-          <div
-            v-for="(m, i) in thread"
-            :key="i"
-            class="whisper-msg"
-            :class="{ mine: m.fromMe }"
-          >{{ m.message }}</div>
-          <p v-if="!thread.length" class="empty">귓속말을 시작해보세요</p>
+        <p v-if="whisperStream.error" class="chat-status error" role="alert">{{ whisperStream.error }} <button class="mini" :disabled="whisperStream.loading" @click="loadWhisper()">{{ t('world.retryHistory') }}</button></p>
+        <div ref="threadEl" class="whisper-thread" role="log" :aria-label="t('world.whisperHistory')">
+          <button v-if="whisperStream.hasMore" class="mini older-button" :disabled="whisperStream.loading" @click="loadWhisper(true)">{{ t('world.loadOlderMessages') }}</button>
+          <p v-if="whisperStream.loading" class="chat-status" role="status">{{ t('world.loadingHistory') }}</p>
+          <div v-for="m in thread" :key="m.id" class="whisper-msg" :class="{ mine: m.mine }">
+            <span v-if="m.message" class="message-text">{{ m.message }}</span>
+            <ChatImage v-for="attachment in m.attachments || []" :key="attachment.id" :attachment="attachment" />
+            <time :datetime="m.timestamp">{{ formatTime(m.timestamp) }}</time>
+          </div>
+          <p v-if="!thread.length && !whisperStream.loading && !whisperStream.error" class="empty">{{ t('world.startAPrivateConversation') }}</p>
         </div>
-        <div class="whisper-input">
-          <input
-            v-model="whisperText"
-            placeholder="귓속말 보내기..."
-            maxlength="500"
-            @keyup.enter="sendWhisper"
-          />
-          <button @click="sendWhisper">전송</button>
-        </div>
+        <p v-if="!socketStore.connected" class="chat-status" role="status">{{ t('world.disconnectedYouCanSendAgainAfterReconnecting') }}</p>
+        <ChatComposer :key="String(whisperTarget.userId)" :send="sendWhisper" :disabled="!socketStore.connected || whisperStream.sending" :placeholder="t('world.sendAWhisper')" @sent="scrollThread" />
       </template>
 
       <!-- 목록 화면 -->
       <template v-else>
         <div class="panel-header">
-          <h3>친구</h3>
+          <h3>{{ t('world.friendsAndMessages') }}</h3>
           <button class="icon-btn" @click="open = false">✕</button>
         </div>
 
         <div class="tabs">
+          <button :class="{ active: tab === 'conversations' }" @click="tab = 'conversations'; chatStore.loadConversations()">{{ t('world.messages') }}</button>
           <button :class="{ active: tab === 'friends' }" @click="tab = 'friends'">
-            친구 {{ friendStore.friends.length }}
+            {{ t('world.friends2', { value1: friendStore.friends.length }) }}
           </button>
           <button :class="{ active: tab === 'requests' }" @click="tab = 'requests'">
-            요청 <span v-if="friendStore.incoming.length" class="tab-badge">{{ friendStore.incoming.length }}</span>
+            {{ t('world.requests') }} <span v-if="friendStore.incoming.length" class="tab-badge">{{ friendStore.incoming.length }}</span>
           </button>
-          <button :class="{ active: tab === 'blocks' }" @click="tab = 'blocks'">차단</button>
+          <button :class="{ active: tab === 'blocks' }" @click="tab = 'blocks'">{{ t('world.blocked') }}</button>
         </div>
 
         <!-- 친구 추가 -->
         <div v-if="tab === 'friends'" class="add-row">
-          <input v-model="addUsername" placeholder="아이디로 친구 추가" @keyup.enter="addFriend" />
-          <button @click="addFriend">추가</button>
+          <input v-model="addUsername" :placeholder="t('world.addAFriendByUsername')" @keyup.enter="addFriend" />
+          <button @click="addFriend">{{ t('world.add2') }}</button>
         </div>
         <p v-if="addMessage" class="add-message">{{ addMessage }}</p>
 
         <div class="list">
+          <template v-if="tab === 'conversations'">
+            <div class="conversation-toolbar"><span class="section-label">{{ t('world.recentWhispers') }}</span></div>
+            <p v-if="chatStore.conversationsLoading" class="chat-status" role="status">{{ t('world.loadingMessages') }}</p>
+            <p v-if="chatStore.conversationsError" class="chat-status error" role="alert">{{ chatStore.conversationsError }} <button class="mini" :disabled="chatStore.conversationsLoading" @click="chatStore.loadConversations()">{{ t('world.tryAgain') }}</button></p>
+            <button v-for="conversation in chatStore.conversations" :key="conversation.peerId" class="row conversation" @click="openWhisper({ userId: conversation.peerId, nickname: conversation.nickname })">
+              <span class="conversation-body"><span class="name">{{ conversation.nickname }}</span><span class="conversation-preview">{{ conversation.lastMessage || t('world.image') }}</span></span>
+              <span v-if="unreadOf(conversation.peerId)" class="tab-badge">{{ unreadOf(conversation.peerId) }}</span>
+              <time>{{ formatTime(conversation.timestamp) }}</time>
+            </button>
+            <p v-if="!chatStore.conversations.length && !chatStore.conversationsLoading && !chatStore.conversationsError" class="empty">{{ t('world.noSavedConversationsYet') }}<br />{{ t('world.selectAFriendOrSomeoneInThe') }}</p>
+          </template>
           <!-- 친구 탭 -->
           <template v-if="tab === 'friends'">
             <div v-for="f in friendStore.friends" :key="f.userId" class="row">
               <span class="dot" :class="{ on: f.online }" />
               <span class="name">{{ f.nickname }}</span>
-              <span class="sub">{{ f.online ? '온라인' : '오프라인' }}</span>
+              <span class="sub">{{ f.online ? t('world.online') : t('world.offline') }}</span>
               <span class="actions">
-                <button class="mini" title="귓속말" @click="openWhisper(f)">
+                <button class="mini" :title="t('world.whisper2')" @click="openWhisper(f)">
                   💬<span v-if="unreadOf(f.userId)" class="mini-badge">{{ unreadOf(f.userId) }}</span>
                 </button>
-                <button v-if="f.online && myLocation" class="mini" title="내 위치로 초대" @click="invite(f)">🔔</button>
-                <button class="mini" title="광장 방문" @click="visitPlaza(f.userId)">🏠</button>
-                <button class="mini danger" title="친구 삭제" @click="removeFriend(f)">✕</button>
+                <button v-if="f.online && myLocation" class="mini" :title="t('world.inviteToMyLocation')" @click="invite(f)">🔔</button>
+                <button class="mini" :title="t('world.visitPlaza')" @click="visitPlaza(f.userId)">🏠</button>
+                <button class="mini danger" :title="t('world.removeFriend')" @click="removeFriend(f)">✕</button>
               </span>
             </div>
-            <p v-if="!friendStore.friends.length" class="empty">아직 친구가 없어요</p>
+            <p v-if="!friendStore.friends.length" class="empty">{{ t('world.noFriendsYet') }}</p>
           </template>
 
           <!-- 요청 탭 -->
           <template v-if="tab === 'requests'">
-            <p class="section-label" v-if="friendStore.incoming.length">받은 요청</p>
+            <p class="section-label" v-if="friendStore.incoming.length">{{ t('world.receivedRequests') }}</p>
             <div v-for="r in friendStore.incoming" :key="'in' + r.requestId" class="row">
               <span class="name">{{ r.nickname }}</span>
               <span class="sub">@{{ r.username }}</span>
               <span class="actions">
-                <button class="mini ok" @click="friendStore.accept(r.requestId)">수락</button>
-                <button class="mini danger" @click="friendStore.reject(r.requestId)">거절</button>
+                <button class="mini ok" @click="friendStore.accept(r.requestId)">{{ t('world.accept') }}</button>
+                <button class="mini danger" @click="friendStore.reject(r.requestId)">{{ t('world.decline') }}</button>
               </span>
             </div>
-            <p class="section-label" v-if="friendStore.outgoing.length">보낸 요청</p>
+            <p class="section-label" v-if="friendStore.outgoing.length">{{ t('world.sentRequests') }}</p>
             <div v-for="r in friendStore.outgoing" :key="'out' + r.requestId" class="row">
               <span class="name">{{ r.nickname }}</span>
-              <span class="sub">대기 중</span>
+              <span class="sub">{{ t('world.pending') }}</span>
               <span class="actions">
-                <button class="mini" @click="friendStore.cancel(r.requestId)">취소</button>
+                <button class="mini" @click="friendStore.cancel(r.requestId)">{{ t('world.cancel') }}</button>
               </span>
             </div>
             <p v-if="!friendStore.incoming.length && !friendStore.outgoing.length" class="empty">
-              대기 중인 요청이 없어요
+              {{ t('world.noPendingRequests') }}
             </p>
           </template>
 
@@ -125,10 +133,10 @@
               <span class="name">{{ b.nickname }}</span>
               <span class="sub">@{{ b.username }}</span>
               <span class="actions">
-                <button class="mini" @click="friendStore.unblock(b.userId)">해제</button>
+                <button class="mini" @click="friendStore.unblock(b.userId)">{{ t('world.unblock2') }}</button>
               </span>
             </div>
-            <p v-if="!friendStore.blocks.length" class="empty">차단한 유저가 없어요</p>
+            <p v-if="!friendStore.blocks.length" class="empty">{{ t('world.noBlockedUsers') }}</p>
           </template>
         </div>
       </template>
@@ -137,18 +145,28 @@
 </template>
 
 <script setup>
-import { computed, nextTick, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { translateServerMessage, localeTag } from '@/i18n'
+const { t } = useI18n({ useScope: 'global' })
+
+import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import api from '@/services/api'
 import { useFriendStore } from '@/stores/friendStore'
 import { useSocketStore } from '@/stores/socketStore'
 import { useRoomStore } from '@/stores/roomStore'
+import { useChatStore } from '@/stores/chatStore'
+import { useUserStore } from '@/stores/userStore'
+import ChatComposer from './ChatComposer.vue'
+import ChatImage from './ChatImage.vue'
 
 const route = useRoute()
 const router = useRouter()
 const friendStore = useFriendStore()
 const socketStore = useSocketStore()
 const roomStore = useRoomStore()
+const chatStore = useChatStore()
+const userStore = useUserStore()
 
 // 내 현재 위치 (광장/방) — 초대 발신용. 로비/설정 등에선 null
 const myLocation = computed(() => {
@@ -173,20 +191,32 @@ function acceptInvite(iv) {
 }
 
 const open = ref(false)
-const tab = ref('friends')
+const tab = ref('conversations')
 const addUsername = ref('')
 const addMessage = ref('')
 const whisperTarget = ref(null)   // {userId, nickname}
-const whisperText = ref('')
 const threadEl = ref(null)
+let disposed = false, loadingOlder = false, addMessageTimer = null
 
-const thread = computed(() =>
-  friendStore.whisperThreads.get(String(whisperTarget.value?.userId)) ?? [])
+const whisperStream = computed(() => whisperTarget.value ? chatStore.getStream('whisper', String(whisperTarget.value.userId)) : null)
+const thread = computed(() => (whisperStream.value?.messages ?? []).map(message => ({
+  ...message, mine: userStore.user?.id != null && String(message.userId) === String(userStore.user.id),
+})))
 
 // 새 메시지 오면 스크롤 맨 아래로
-watch(() => thread.value.length, () => {
-  nextTick(() => { if (threadEl.value) threadEl.value.scrollTop = threadEl.value.scrollHeight })
+watch(() => thread.value.at(-1)?.id, () => { if (!loadingOlder) scrollThread() })
+watch(open, value => {
+  if (!value) friendStore.closeWhisper()
+  else {
+    chatStore.loadConversations()
+    if (whisperTarget.value) { friendStore.openWhisper(whisperTarget.value.userId); loadWhisper() }
+  }
 })
+function scrollThread() { nextTick(() => { if (threadEl.value) threadEl.value.scrollTop = threadEl.value.scrollHeight }) }
+function formatTime(value) {
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? '' : date.toLocaleTimeString(localeTag(), { hour: '2-digit', minute: '2-digit' })
+}
 
 function unreadOf(userId) {
   return friendStore.unreadWhispers.get(String(userId)) ?? 0
@@ -196,33 +226,46 @@ async function addFriend() {
   if (!addUsername.value.trim()) return
   try {
     const res = await friendStore.sendRequest({ username: addUsername.value.trim() })
-    addMessage.value = res.message
+    addMessage.value = translateServerMessage(res.message, t('world.friendRequestSent'))
     addUsername.value = ''
   } catch (e) {
-    addMessage.value = e.response?.data?.message ?? '요청에 실패했습니다.'
+    addMessage.value = translateServerMessage(e.response?.data?.message, t('world.theRequestFailed'))
   }
-  setTimeout(() => { addMessage.value = '' }, 3000)
+  clearTimeout(addMessageTimer)
+  addMessageTimer = setTimeout(() => { addMessage.value = '' }, 3000)
 }
 
 async function removeFriend(f) {
-  if (!confirm(`${f.nickname}님을 친구에서 삭제할까요?`)) return
+  if (!confirm(t('world.removeFromYourFriends', { value1: f.nickname }))) return
   await friendStore.removeFriend(f.userId)
 }
 
 function openWhisper(f) {
-  whisperTarget.value = f
+  whisperTarget.value = { userId: String(f.userId), nickname: f.nickname || t('world.user') }
   friendStore.openWhisper(f.userId)
+  loadWhisper()
 }
 function closeWhisper() {
   whisperTarget.value = null
   friendStore.closeWhisper()
 }
-function sendWhisper() {
-  const msg = whisperText.value.trim()
-  if (!msg) return
-  friendStore.sendWhisper(socketStore.client, whisperTarget.value.userId, msg)
-  whisperText.value = ''
+async function loadWhisper(older = false) {
+  const peerId = whisperTarget.value?.userId
+  if (!peerId) return
+  const oldHeight = threadEl.value?.scrollHeight ?? 0, oldTop = threadEl.value?.scrollTop ?? 0
+  loadingOlder = older
+  await chatStore.loadHistory('whisper', peerId, older)
+  await nextTick()
+  if (!disposed && String(whisperTarget.value?.userId) === String(peerId) && threadEl.value) {
+    threadEl.value.scrollTop = older ? oldTop + threadEl.value.scrollHeight - oldHeight : threadEl.value.scrollHeight
+  }
+  loadingOlder = false
 }
+function sendWhisper(text, ids) {
+  if (!whisperTarget.value) return false
+  return chatStore.send(socketStore.client, 'whisper', text, ids, whisperTarget.value.userId)
+}
+onUnmounted(() => { disposed = true; clearTimeout(addMessageTimer); friendStore.closeWhisper() })
 
 async function visitPlaza(userId) {
   try {
@@ -233,7 +276,7 @@ async function visitPlaza(userId) {
     if (String(router.currentRoute.value.params.id) === String(id)) return
     router.push(`/plaza/${id}`)
   } catch (e) {
-    friendStore.toast('광장 방문에 실패했습니다.')
+    friendStore.toast(t('world.couldNotVisitThePlaza'))
   }
 }
 
@@ -417,6 +460,18 @@ defineExpose({
   background: #38bdf8;
   border-radius: 12px 12px 4px 12px;
 }
+.whisper-msg { display:flex; flex-direction:column; gap:6px; min-width:0; }
+.message-text { white-space:pre-wrap; overflow-wrap:anywhere; }
+.whisper-msg time, .conversation time { font-size:.65rem; opacity:.75; align-self:flex-end; }
+.chat-status { padding:7px 12px; color:#a5b4c5; font-size:.78rem; }
+.chat-status.error { color:#fcd34d; }
+.older-button { align-self:center; }
+.conversation-toolbar { display:flex; justify-content:space-between; align-items:center; }
+.conversation { width:100%; border:1px solid transparent; text-align:left; cursor:pointer; color:#e2e8f0; }
+.conversation:hover { border-color:#38bdf8; }
+.conversation-body { flex:1; min-width:0; display:flex; flex-direction:column; gap:5px; }
+.conversation-preview { color:#a5b4c5; font-size:.75rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.tabs button { padding:10px 5px; white-space:nowrap; }
 .whisper-input { display: flex; gap: 6px; padding: 10px; border-top: 1px solid #333; }
 .whisper-input input {
   flex: 1;

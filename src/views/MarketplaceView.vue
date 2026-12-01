@@ -1,23 +1,31 @@
 <template>
   <div class="market">
     <header class="header">
-      <h2>🛍️ 마켓플레이스</h2>
-      <span class="coin">🪙 {{ coin }}</span>
+      <h2>{{ t('customize.marketTitle') }}</h2>
+      <span class="coin">🪙 {{ n(coin) }}</span>
+      <button @click="openCharacter">{{ t('customize.customize') }}</button>
     </header>
+    <p class="market-note">{{ t('customize.marketNote') }}</p>
+    <div class="market-tools">
+      <input v-model="search" :placeholder="t('customize.searchPlaceholder')" :aria-label="t('customize.searchPlaceholder')" />
+      <label><input v-model="onlyUsable" type="checkbox" /> {{ t('customize.usableNow') }}</label>
+      <button :disabled="loading || busy !== null" @click="loadMarket">{{ t('customize.refresh') }}</button>
+    </div>
 
     <div class="tabs">
       <button
-        v-for="t in TYPE_TABS"
-        :key="t.key"
-        :class="{ active: activeType === t.key }"
-        @click="activeType = t.key"
-      >{{ t.label }}</button>
+        v-for="tab in TYPE_TABS"
+        :key="tab.key"
+        :class="{ active: activeType === tab.key }"
+        @click="activeType = tab.key"
+      >{{ tab.label }}</button>
     </div>
 
-    <p v-if="message" class="message">{{ message }}</p>
+    <p v-if="message" class="message" role="status">{{ message }}</p>
 
-    <div v-if="loading" class="empty">불러오는 중...</div>
-    <div v-else-if="!filtered.length" class="empty">표시할 파츠가 없어요</div>
+    <div v-if="loading" class="empty">{{ t('customize.loading') }}</div>
+    <div v-else-if="loadError" class="empty" role="alert">{{ loadError }} <button @click="loadMarket">{{ t('customize.retry') }}</button></div>
+    <div v-else-if="!filtered.length" class="empty">{{ t('customize.marketEmpty') }}</div>
     <div v-else class="grid">
       <div v-for="p in filtered" :key="p.id" class="card">
         <div class="thumb">
@@ -26,16 +34,16 @@
         </div>
         <div class="info">
           <div class="name">{{ p.name }}</div>
-          <div class="meta">⬇ {{ p.downloadCount ?? 0 }}</div>
+          <div class="meta">⬇ {{ n(p.downloadCount ?? 0) }}</div>
         </div>
-        <button v-if="owned.has(p.id)" class="buy owned" disabled>보유 중</button>
+        <button v-if="usable(p)" class="buy owned" @click="openCharacter">{{ isMine(p) ? t('customize.myPartCustomize') : p.price === 0 ? t('customize.freeCustomize') : t('customize.ownedCustomize') }}</button>
         <button
           v-else
           class="buy"
-          :disabled="busy === p.id || coin < (p.price || 0)"
+          :disabled="busy !== null || coin < p.price"
           @click="buy(p)"
         >
-          {{ busy === p.id ? '구매 중...' : ((p.price || 0) === 0 ? '무료 받기' : `🪙 ${p.price}`) }}
+          {{ busy === p.id ? t('customize.buying') : coin < p.price ? t('customize.insufficientCoins', { price: n(p.price) }) : t('customize.buyPrice', { price: n(p.price) }) }}
         </button>
       </div>
     </div>
@@ -44,63 +52,81 @@
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { translateServerMessage } from '@/i18n'
+import { useRoute, useRouter } from 'vue-router'
 import api from '@/services/api'
 import { useUserStore } from '@/stores/userStore'
+import { useCharacterStore } from '@/stores/characterStore'
 
+const { t, n } = useI18n({ useScope: 'global' })
 const userStore = useUserStore()
+const characterStore = useCharacterStore()
+const route = useRoute()
+const router = useRouter()
+function openCharacter() {
+  if (route.name === 'Plaza') router.replace({ query: { ...route.query, panel: 'character' } })
+  else router.push('/character')
+}
+function isMine(part) { return String(part.creatorId) === String(userStore.user?.id) }
+function usable(part) { return characterStore.canEquip(part, userStore.user?.id) }
 
-const TYPE_TABS = [
-  { key: 'ALL', label: '전체' },
-  { key: 'HEAD', label: '머리' },
-  { key: 'BODY', label: '몸통' },
-  { key: 'ARM_L', label: '왼팔' },
-  { key: 'ARM_R', label: '오른팔' },
-  { key: 'LEG_L', label: '왼다리' },
-  { key: 'LEG_R', label: '오른다리' },
-  { key: 'ACCESSORY', label: '악세서리' },
-]
-const TYPE_LABEL = Object.fromEntries(TYPE_TABS.map((t) => [t.key, t.label]))
-function typeLabel(t) { return TYPE_LABEL[t] || t }
+const TYPE_TABS = computed(() => [
+  { key: 'ALL', label: t('customize.all') },
+  { key: 'HEAD', label: t('customize.head') },
+  { key: 'BODY', label: t('customize.body') },
+  { key: 'ARM_L', label: t('customize.armL') },
+  { key: 'ARM_R', label: t('customize.armR') },
+  { key: 'LEG_L', label: t('customize.legL') },
+  { key: 'LEG_R', label: t('customize.legR') },
+  { key: 'ACCESSORY', label: t('customize.accessory') },
+])
+const TYPE_LABEL = computed(() => Object.fromEntries(TYPE_TABS.value.map((tab) => [tab.key, tab.label])))
+function typeLabel(type) { return TYPE_LABEL.value[type] || type }
 
-const parts = ref([])
-const owned = ref(new Set())
-const coin = ref(0)
+const parts = computed(() => characterStore.marketParts)
+const coin = computed(() => userStore.user?.coin ?? 0)
+const search = ref('')
+const onlyUsable = ref(false)
+const loadError = ref('')
 const activeType = ref('ALL')
 const loading = ref(true)
 const busy = ref(null)
 const message = ref('')
 
-const filtered = computed(() =>
-  activeType.value === 'ALL' ? parts.value : parts.value.filter((p) => p.partType === activeType.value))
+const filtered = computed(() => parts.value.filter(p =>
+  (activeType.value === 'ALL' || p.partType === activeType.value) &&
+  (!onlyUsable.value || usable(p)) && p.name.toLowerCase().includes(search.value.trim().toLowerCase())))
 
-onMounted(async () => {
+async function loadMarket() {
+  loading.value = true
+  loadError.value = ''
   try {
-    const [partsRes, itemsRes] = await Promise.all([
-      api.get('/api/parts'),
-      api.get('/api/users/me/items'),
+    await Promise.all([
+      characterStore.fetchMarketParts(), characterStore.fetchInventory(), userStore.fetchMe(),
     ])
-    parts.value = partsRes.data ?? []
-    owned.value = new Set((itemsRes.data ?? []).map((it) => it.part?.id).filter(Boolean))
-    if (!userStore.user) await userStore.fetchMe().catch(() => {})
-    coin.value = userStore.user?.coin ?? 0
   } catch (e) {
-    message.value = '마켓을 불러오지 못했습니다.'
+    loadError.value = translateServerMessage(e.response?.data?.message, t('customize.loadMarketError'))
   } finally {
     loading.value = false
   }
-})
+}
+onMounted(loadMarket)
 
 async function buy(p) {
+  if (busy.value !== null) return
   busy.value = p.id
   message.value = ''
   try {
     const res = await api.post(`/api/items/${p.id}/purchase`)
-    owned.value = new Set([...owned.value, p.id])
-    coin.value = res.data?.remainingCoin ?? coin.value
-    if (userStore.user) userStore.user.coin = coin.value
-    message.value = `'${p.name}' 구매 완료! 캐릭터 꾸미기에서 장착하세요.`
+    characterStore.ownedIds = new Set([...characterStore.ownedIds, String(p.id)])
+    if (userStore.user) userStore.user.coin = res.data.remainingCoin
+    message.value = res.data.alreadyOwned ? t('customize.alreadyOwned') : t('customize.purchased', { name: p.name })
+    try { await Promise.all([characterStore.fetchInventory(), userStore.fetchMe(), characterStore.fetchMarketParts()]) }
+    catch { message.value += t('customize.refreshDelayed') }
   } catch (e) {
-    message.value = e.response?.data?.message ?? '구매에 실패했습니다.'
+    message.value = translateServerMessage(e.response?.data?.message, t('customize.buyFailed'))
+    await Promise.allSettled([characterStore.fetchInventory(), userStore.fetchMe()])
   } finally {
     busy.value = null
   }
@@ -108,6 +134,11 @@ async function buy(p) {
 </script>
 
 <style scoped>
+.market-note, .market-tools { max-width: 900px; margin: 0 auto 16px; color: #aabccc; font-size: .85rem; }
+.market-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.market-tools > input { flex: 1; min-width: 140px; padding: 10px; color: white; background: #111a24; border: 1px solid #445; border-radius: 8px; }
+.market-tools button, .empty button { padding: 8px; color: #c9edff; background: #172634; border: 1px solid #465; border-radius: 6px; cursor: pointer; }
+.market-tools label { display: flex; align-items: center; gap: 6px; }
 .market {
   min-height: var(--app-vh, 100dvh);
   background: #0b1118;

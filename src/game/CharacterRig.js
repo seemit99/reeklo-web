@@ -1,5 +1,8 @@
 import Phaser from 'phaser'
 import { RIG_SPEC } from './rigSpec'
+import { basePartUrl } from './baseAppearance'
+export { DEFAULT_LAYER_ORDER, parseRigPivots, serializeRigPivots } from './rigAppearance'
+import { DEFAULT_LAYER_ORDER } from './rigAppearance'
 
 // DB 파츠 타입 → 리그 슬롯
 const TYPE_TO_SLOT = {
@@ -12,24 +15,9 @@ const TYPE_TO_SLOT = {
   ACCESSORY: 'accessory'   // 기본 텍스처 없음 — 파츠 적용 시에만 표시, 머리를 따라 움직임
 }
 
+const SLOT_TO_TYPE = Object.fromEntries(Object.entries(TYPE_TO_SLOT).map(([type, slot]) => [slot, type]))
+
 // 기본 레이어 순서 (뒤 → 앞) — 왼팔은 몸통(자켓) 뒤, 다리는 치마 뒤
-export const DEFAULT_LAYER_ORDER = ['ARM_L', 'LEG_R', 'LEG_L', 'BODY', 'ARM_R', 'HEAD', 'ACCESSORY']
-
-// 사용자 뼈대 관절 좌표 CSV("HEAD:182:229,...") ↔ {HEAD:{x,y},...}
-export function parseRigPivots(csv) {
-  if (!csv) return {}
-  const out = {}
-  for (const tok of csv.split(',')) {
-    const [t, x, y] = tok.split(':')
-    if (TYPE_TO_SLOT[t] && isFinite(+x) && isFinite(+y)) out[t] = { x: +x, y: +y }
-  }
-  return out
-}
-export function serializeRigPivots(map) {
-  const toks = Object.entries(map || {}).map(([t, p]) => `${t}:${Math.round(p.x)}:${Math.round(p.y)}`)
-  return toks.length ? toks.join(',') : null
-}
-
 /**
  * 종이인형(퍼펫) 방식 캐릭터 리그.
  * 모든 파츠는 360x480 표준 캔버스에 제자리 배치된 PNG (public/character/base/*).
@@ -38,9 +26,8 @@ export function serializeRigPivots(map) {
 export default class CharacterRig {
   static preload(scene) {
     for (const slot of RIG_SPEC.zOrder) {
-      if (!scene.textures.exists('base_' + slot)) {
-        scene.load.image('base_' + slot, '/character/base/' + slot + '.png')
-      }
+      const key = 'base_' + slot
+      if (!scene.textures.exists(key)) scene.load.image(key, basePartUrl(slot))
     }
   }
 
@@ -51,6 +38,7 @@ export default class CharacterRig {
     this.images = {}
     this.basePos = {}
     this.customPivots = {}   // 사용자 뼈대 조정값 {HEAD:{x,y},...}
+    this.partPivots = {}     // 현재 착용 파츠에 명시된 피벗 {slot:{x,y}}
     this.slotKey = {}        // 슬롯별 현재 논리 텍스처 키 (LOD 접미사 제외)
     this._camZoom = 1        // 마지막으로 전달받은 카메라 줌 (LOD 선택용)
     this.t = 0
@@ -70,11 +58,11 @@ export default class CharacterRig {
     this.container.add(this.glow)
 
     for (const slot of [...RIG_SPEC.zOrder, 'accessory']) {
-      const pivot = RIG_SPEC.parts[slot].pivot
+      const pivot = this._pivotFor(slot)
       // 악세서리는 기본 파츠가 없음 — 빈 텍스처로 만들어 숨겨두고 파츠 적용 시 표시
       const img = slot === 'accessory'
         ? scene.add.image(0, 0, '__DEFAULT').setVisible(false)
-        : scene.add.image(0, 0, 'base_' + slot)
+        : scene.add.image(0, 0, this.baseTexture(slot))
       // origin을 관절 피벗에 두고, 피벗이 캔버스 상 제 위치(컨테이너 중심 기준)에 오도록 배치
       img.setOrigin(pivot.x / CW, pivot.y / CH)
       const px = pivot.x - CW / 2
@@ -82,7 +70,7 @@ export default class CharacterRig {
       img.setPosition(px, py)
       this.images[slot] = img
       this.basePos[slot] = { x: px, y: py }
-      if (slot !== 'accessory') this.slotKey[slot] = 'base_' + slot
+      if (slot !== 'accessory') this.slotKey[slot] = this.baseTexture(slot)
       this.container.add(img)
     }
     this.container.setScale(scale)
@@ -146,14 +134,20 @@ export default class CharacterRig {
     this.basePos[slot] = { x: px, y: py }
   }
 
+  _pivotFor(slot) {
+    return this.partPivots[slot]
+      ?? this.customPivots[SLOT_TO_TYPE[slot]]
+      ?? RIG_SPEC.parts[slot].pivot
+  }
+
   /**
    * 사용자 뼈대 조정값 적용 ({HEAD:{x,y},...}).
-   * 파츠 자체 피벗이 있는 슬롯은 applyParts에서 그 값이 우선한다.
+   * 현재 파츠 자체 피벗 > 사용자 조정값 > 공통 기본 피벗 순서를 유지한다.
    */
   setPivots(pivotMap) {
     this.customPivots = pivotMap || {}
-    for (const [type, slot] of Object.entries(TYPE_TO_SLOT)) {
-      this._applyPivot(slot, this.customPivots[type] ?? RIG_SPEC.parts[slot].pivot)
+    for (const slot of Object.values(TYPE_TO_SLOT)) {
+      this._applyPivot(slot, this._pivotFor(slot))
     }
   }
 
@@ -259,14 +253,22 @@ export default class CharacterRig {
    * parts = [{ type: 'HEAD'|..., url }]
    */
   applyParts(parts) {
+    // Every call replaces the whole outfit. Invalidate prior loader callbacks,
+    // including when the next outfit is empty or a slot returns to its base part.
+    this.resetParts()
+    const revision = this._partsRevision
     if (!parts || parts.length === 0) return
-    const valid = parts.filter(p => p.url && TYPE_TO_SLOT[p.type])
+    // Older socket/preset responses may still contain retired built-in male parts.
+    // Ignore only that reserved default namespace; uploaded custom parts remain intact.
+    const retiredBase = /^\/character\/male\/(?:head|body|left_arm|right_arm|left_leg|right_leg)(?:-v\d+)?\.png(?:[?#].*)?$/
+    const valid = parts.filter(p => p.url && TYPE_TO_SLOT[p.type] && !retiredBase.test(p.url))
     if (valid.length === 0) return
 
     const texKey = (url) => 'cp_' + url.replace(/[^a-z0-9]/gi, '_')
     const CW = RIG_SPEC.canvasWidth
     const CH = RIG_SPEC.canvasHeight
     const apply = () => {
+      if (this._destroyed || revision !== this._partsRevision) return
       valid.forEach(p => {
         const key = texKey(p.url)
         if (!this.scene.textures.exists(key)) return
@@ -284,11 +286,10 @@ export default class CharacterRig {
           img.setVisible(true)        // 악세서리는 기본 숨김 상태에서 표시 전환
           img.setDisplaySize(CW, CH)  // 고해상도 규격(720x960 등)도 동일 좌표계로
           this.slotKey[slot] = key
-          // 관절 우선순위: 파츠 자체 피벗 > 사용자 뼈대 조정 > rigSpec 기본
-          const pivot = (p.pivotX != null && p.pivotY != null)
-            ? { x: p.pivotX, y: p.pivotY }
-            : (this.customPivots[p.type] ?? RIG_SPEC.parts[slot].pivot)
-          this._applyPivot(slot, pivot)
+          // 피벗 없는 파츠로 교체하면 공통 기본 관절로 돌아간다.
+          if (p.pivotX != null && p.pivotY != null) this.partPivots[slot] = { x: p.pivotX, y: p.pivotY }
+          else delete this.partPivots[slot]
+          this._applyPivot(slot, this._pivotFor(slot))
         }
       })
       this.updateLOD()   // 새 텍스처에 현재 줌 LOD 재적용
@@ -303,27 +304,34 @@ export default class CharacterRig {
     }
   }
 
+  baseTexture(slot) { return 'base_' + slot }
+
+  // Compatibility with existing appearance events; all accounts use one base.
+  setBaseGender() {}
+
   resetParts() {
+    this._partsRevision = (this._partsRevision || 0) + 1
+    if (this._destroyed) return
     const CW = RIG_SPEC.canvasWidth
     const CH = RIG_SPEC.canvasHeight
+    this.partPivots = {}
     this.images.accessory.setVisible(false)
     delete this.slotKey.accessory
+    this._applyPivot('accessory', this._pivotFor('accessory'))
     for (const slot of RIG_SPEC.zOrder) {
       const img = this.images[slot]
-      img.setTexture('base_' + slot)
-      this.slotKey[slot] = 'base_' + slot
+      img.setTexture(this.baseTexture(slot))
+      img.setDisplaySize(CW, CH)
+      this.slotKey[slot] = this.baseTexture(slot)
       // 커스텀 피벗 적용분 원복
-      const pivot = RIG_SPEC.parts[slot].pivot
-      img.setOrigin(pivot.x / CW, pivot.y / CH)
-      const px = pivot.x - CW / 2
-      const py = pivot.y - CH / 2
-      img.setPosition(px, py)
-      this.basePos[slot] = { x: px, y: py }
+      this._applyPivot(slot, this._pivotFor(slot))
     }
     this.updateLOD()
   }
 
   destroy() {
+    this._destroyed = true
+    this._partsRevision = (this._partsRevision || 0) + 1
     this.container.destroy()  // 자식 이미지도 함께 파괴됨
   }
 }

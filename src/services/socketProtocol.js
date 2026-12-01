@@ -17,7 +17,7 @@ export function toSubscribeEvent(destination) {
 
 // 발행 destination + body → [이벤트명, payload]
 export function toEmit(destination, body) {
-  let m = destination.match(/^\/app\/plaza\/([^/]+)\/(join|leave|position|chat|emote)$/)
+  let m = destination.match(/^\/app\/plaza\/([^/]+)\/(join|leave|position|chat|emote|appearance)$/)
   if (m) return [`plaza:${m[2]}`, { plazaId: m[1], ...body }]
   m = destination.match(/^\/app\/room\/([^/]+)\/(join|leave|chat)$/)
   if (m) return [`room:${m[2]}`, { roomId: m[1], ...body }]

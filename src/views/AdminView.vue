@@ -3,10 +3,10 @@
     <header class="admin-head">
       <div>
         <p class="eyebrow">REEKLO CONTROL CENTER</p>
-        <h1>관리자 대시보드</h1>
-        <p>민감한 인증정보를 제외한 운영 데이터를 읽기 전용으로 조회합니다.</p>
+        <h1>{{ t('extras.admin.adminDashboard') }}</h1>
+        <p>{{ t('extras.admin.readOnlyOperationalDataExcludingSensitiveCredentials') }}</p>
       </div>
-      <button class="refresh" :disabled="loading" @click="refreshAll">새로고침</button>
+      <button class="refresh" :disabled="loading" @click="refreshAll">{{ t('extras.admin.refresh') }}</button>
     </header>
 
     <section class="stats-grid">
@@ -17,31 +17,31 @@
     </section>
 
     <section class="data-panel">
-      <nav class="table-tabs" aria-label="관리 데이터 테이블">
+      <nav class="table-tabs" :aria-label="t('extras.admin.administrativeDataTables')">
         <button
           v-for="table in tables"
           :key="table.key"
           :class="{ active: selectedTable === table.key }"
           @click="selectTable(table.key)"
         >
-          {{ table.label }}
+          {{ tableLabel(table) }}
         </button>
       </nav>
 
       <div class="toolbar">
         <div>
           <strong>{{ currentTableLabel }}</strong>
-          <small>총 {{ formatNumber(result.pagination.total) }}건</small>
+          <small>{{ t('extras.admin.recordCount', { count: formatNumber(result.pagination.total) }) }}</small>
         </div>
         <form @submit.prevent="loadTable(1)">
-          <input v-model.trim="search" maxlength="100" placeholder="현재 테이블 검색" />
-          <button type="submit">검색</button>
-          <button v-if="search" type="button" class="muted" @click="clearSearch">초기화</button>
+          <input v-model.trim="search" maxlength="100" :placeholder="t('extras.admin.searchThisTable')" />
+          <button type="submit">{{ t('extras.admin.search') }}</button>
+          <button v-if="search" type="button" class="muted" @click="clearSearch">{{ t('extras.admin.reset') }}</button>
         </form>
       </div>
 
       <p v-if="error" class="notice error">{{ error }}</p>
-      <p v-else-if="loading" class="notice">데이터를 불러오는 중입니다.</p>
+      <p v-else-if="loading" class="notice">{{ t('extras.admin.loadingData') }}</p>
 
       <div v-else class="table-scroll">
         <table v-if="result.rows.length">
@@ -58,31 +58,30 @@
             </tr>
           </tbody>
         </table>
-        <p v-else class="empty">조회된 데이터가 없습니다.</p>
+        <p v-else class="empty">{{ t('extras.admin.noDataFound') }}</p>
       </div>
 
       <footer class="pagination">
         <button
           :disabled="result.pagination.page <= 1 || loading"
           @click="loadTable(result.pagination.page - 1)"
-        >
-          이전
-        </button>
+        > {{ t('extras.admin.previous') }} </button>
         <span>{{ result.pagination.page }} / {{ result.pagination.totalPages }}</span>
         <button
           :disabled="result.pagination.page >= result.pagination.totalPages || loading"
           @click="loadTable(result.pagination.page + 1)"
-        >
-          다음
-        </button>
+        > {{ t('extras.admin.next') }} </button>
       </footer>
     </section>
   </div>
 </template>
 
 <script setup>
+import { useI18n } from 'vue-i18n'
+const { t, locale } = useI18n({ useScope: 'global' })
 import { computed, onMounted, ref } from 'vue'
 import api from '@/services/api'
+import { translateServerMessage } from '@/i18n'
 
 const stats = ref({})
 const tables = ref([])
@@ -95,15 +94,15 @@ const result = ref({
   pagination: { page: 1, pageSize: 25, total: 0, totalPages: 1 },
 })
 
-const statCards = [
-  { key: 'users', label: '전체 사용자' },
-  { key: 'activeUsers', label: '활성 사용자' },
-  { key: 'activePlazas', label: '활성 광장' },
-  { key: 'rooms', label: '전체 방' },
-  { key: 'messages', label: '저장 메시지' },
-  { key: 'openReports', label: '미처리 신고' },
-  { key: 'guilds', label: '길드' },
-]
+const statCards = computed(() => [
+  { key: 'users', label: t('extras.admin.allUsers') },
+  { key: 'activeUsers', label: t('extras.admin.activeUsers') },
+  { key: 'activePlazas', label: t('extras.admin.activePlazas') },
+  { key: 'rooms', label: t('extras.admin.allRooms') },
+  { key: 'messages', label: t('extras.admin.storedMessages') },
+  { key: 'openReports', label: t('extras.admin.openReports') },
+  { key: 'guilds', label: t('extras.admin.guilds') },
+])
 
 const columns = computed(() => {
   const keys = new Set()
@@ -111,11 +110,17 @@ const columns = computed(() => {
   return [...keys]
 })
 const currentTableLabel = computed(
-  () => tables.value.find((table) => table.key === selectedTable.value)?.label ?? selectedTable.value,
+  () => tableLabel(tables.value.find((table) => table.key === selectedTable.value) || { key: selectedTable.value }),
 )
 
+function tableLabel(table) {
+  const key = `extras.admin.tables.${table.key}`
+  return locale.value === 'en' ? (tableNames[table.key] ? t(key) : table.key) : table.label || table.key
+}
+const tableNames = { users: true, plazas: true, rooms: true, chat_messages: true, reports: true, guilds: true, recovery_questions: true, admin_audit_logs: true }
+
 function formatNumber(value) {
-  return Number(value ?? 0).toLocaleString('ko-KR')
+  return Number(value ?? 0).toLocaleString(locale.value === 'en' ? 'en-US' : 'ko-KR')
 }
 
 function formatValue(value) {
@@ -143,7 +148,7 @@ async function loadTable(page = 1) {
     })
     result.value = response.data.data
   } catch (e) {
-    error.value = e.response?.data?.message ?? '관리자 데이터를 불러오지 못했습니다.'
+    error.value = translateServerMessage(e.response?.data?.message, t('extras.admin.couldnTLoadAdminData'))
   } finally {
     loading.value = false
   }
@@ -167,7 +172,7 @@ async function refreshAll() {
     await loadStatsAndTables()
     await loadTable(result.value.pagination.page)
   } catch (e) {
-    error.value = e.response?.data?.message ?? '관리자 데이터를 새로고침하지 못했습니다.'
+    error.value = translateServerMessage(e.response?.data?.message, t('extras.admin.couldnTRefreshAdminData'))
   } finally {
     loading.value = false
   }

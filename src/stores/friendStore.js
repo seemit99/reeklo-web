@@ -1,3 +1,4 @@
+import { t, translateServerMessage } from '@/i18n'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import api from '@/services/api'
@@ -12,14 +13,15 @@ export const useFriendStore = defineStore('friends', () => {
   const outgoing = ref([])       // 보낸 요청
   const blocks = ref([])         // 차단 목록 [{userId, username, nickname}]
 
-  // 귓속말: userId(string) → [{fromMe, message, timestamp}]
-  const whisperThreads = ref(new Map())
+  // Persisted threads live in chatStore. This store only tracks live unread notifications.
+  const seenWhisperIds = new Set()
   const unreadWhispers = ref(new Map())   // userId → count
   const activeWhisperUserId = ref(null)   // 현재 열려있는 귓속말 상대 (열려있으면 unread 안 올림)
 
   // 받은 초대 [{id, fromUserId, fromNickname, kind, targetId, targetName}]
   const invites = ref([])
   let inviteSeq = 0
+  let identityEpoch = 0
 
   const blockedIds = computed(() => new Set(blocks.value.map((b) => String(b.userId))))
   const friendIds = computed(() => new Set(friends.value.map((f) => String(f.userId))))
@@ -35,12 +37,14 @@ export const useFriendStore = defineStore('friends', () => {
   }
 
   async function fetchAll() {
+    const epoch = identityEpoch
     try {
       const [f, r, b] = await Promise.all([
         api.get('/api/friends'),
         api.get('/api/friends/requests'),
         api.get('/api/friends/blocks'),
       ])
+      if (epoch !== identityEpoch) return
       friends.value = f.data.data ?? []
       incoming.value = r.data.data?.incoming ?? []
       outgoing.value = r.data.data?.outgoing ?? []
@@ -81,22 +85,10 @@ export const useFriendStore = defineStore('friends', () => {
     await fetchAll()
   }
 
-  // ── 귓속말 ────────────────────────────────────────────
-  function pushWhisper(userId, entry) {
-    const key = String(userId)
-    const threads = new Map(whisperThreads.value)
-    threads.set(key, [...(threads.get(key) ?? []), entry])
-    whisperThreads.value = threads
-  }
-
-  function sendWhisper(socket, targetUserId, message) {
-    socket?.emit('whisper:send', { targetUserId: String(targetUserId), message })
-  }
-
   // ── 초대 ──────────────────────────────────────────────
   function sendInvite(socket, targetUserId, location) {
     // location: { kind: 'plaza'|'room', id, name }
-    if (!location?.id) { toast('초대할 장소가 없어요 (광장/방에 들어가서 초대하세요)'); return }
+    if (!location?.id) { toast(t('world.enterAPlazaOrRoomBeforeInviting')); return }
     socket?.emit('invite:send', {
       targetUserId: String(targetUserId),
       kind: location.kind,
@@ -121,11 +113,11 @@ export const useFriendStore = defineStore('friends', () => {
   // ── 소켓 바인딩 (로그인 후 1회) ────────────────────────
   function bindSocket(socket, { notifyFriendOnline = () => true } = {}) {
     socket.on('friend:request', (d) => {
-      toast(`${d.nickname}님이 친구 요청을 보냈어요`)
+      toast(t('world.sentYouAFriendRequest', { value1: d.nickname }))
       fetchAll()
     })
     socket.on('friend:accepted', (d) => {
-      toast(`${d.nickname}님과 친구가 되었어요!`)
+      toast(t('world.youAndAreNowFriends', { value1: d.nickname }))
       fetchAll()
     })
     socket.on('friend:removed', () => fetchAll())
@@ -133,7 +125,7 @@ export const useFriendStore = defineStore('friends', () => {
       const f = friends.value.find((x) => String(x.userId) === String(d.userId))
       if (f) {
         f.online = true
-        if (notifyFriendOnline()) toast(`${f.nickname}님이 접속했어요`)
+        if (notifyFriendOnline()) toast(t('world.isOnline', { value1: f.nickname }))
       }
     })
     socket.on('friend:offline', (d) => {
@@ -142,44 +134,48 @@ export const useFriendStore = defineStore('friends', () => {
     })
 
     socket.on('whisper:receive', (d) => {
-      const uid = String(d.fromUserId)
-      pushWhisper(uid, { fromMe: false, message: d.message, timestamp: d.timestamp })
+      const senderId = d.userId ?? d.fromUserId
+      if (senderId == null || (d.id && seenWhisperIds.has(d.id))) return
+      if (d.id) {
+        seenWhisperIds.add(d.id)
+        if (seenWhisperIds.size > 1000) seenWhisperIds.delete(seenWhisperIds.values().next().value)
+      }
+      const uid = String(senderId)
       if (activeWhisperUserId.value !== uid) {
         const unread = new Map(unreadWhispers.value)
         unread.set(uid, (unread.get(uid) ?? 0) + 1)
         unreadWhispers.value = unread
-        toast(`💬 ${d.fromNickname}: ${d.message.slice(0, 30)}`)
+        toast(`💬 ${d.nickname ?? d.fromNickname ?? t('world.user')}: ${d.message?.slice(0, 30) || t('world.image')}`)
       }
     })
-    socket.on('whisper:sent', (d) => {
-      pushWhisper(d.targetUserId, { fromMe: true, message: d.message, timestamp: d.timestamp })
-    })
-    socket.on('whisper:error', (d) => toast(`귓속말 실패: ${d.reason}`))
+    socket.on('whisper:error', (d) => toast(t('world.whisperFailed', { value1: translateServerMessage(d.reason, t('world.couldNotSendTheMessage')) })))
 
     socket.on('invite:receive', (d) => {
       invites.value = [...invites.value, { id: ++inviteSeq, ...d }]
-      const where = d.kind === 'room' ? '방' : '광장'
-      toast(`🔔 ${d.fromNickname}님이 ${where}에 초대했어요`)
+      const where = d.kind === 'room' ? t('world.room') : t('world.plaza')
+      toast(t('world.invitedYouToA', { value1: d.fromNickname, value2: where }))
     })
-    socket.on('invite:sent', () => toast('초대를 보냈어요'))
-    socket.on('invite:error', (d) => toast(`초대 실패: ${d.reason}`))
+    socket.on('invite:sent', () => toast(t('world.invitationSent')))
+    socket.on('invite:error', (d) => toast(t('world.invitationFailed', { value1: translateServerMessage(d.reason, t('world.requestFailed')) })))
   }
 
   function reset() {
+    identityEpoch++
+    toasts.value = []
     friends.value = []
     incoming.value = []
     outgoing.value = []
     blocks.value = []
-    whisperThreads.value = new Map()
+    seenWhisperIds.clear()
     unreadWhispers.value = new Map()
     activeWhisperUserId.value = null
     invites.value = []
   }
 
   return {
-    friends, incoming, outgoing, blocks, whisperThreads, unreadWhispers, activeWhisperUserId, invites,
+    friends, incoming, outgoing, blocks, unreadWhispers, activeWhisperUserId, invites,
     blockedIds, friendIds, totalUnread, toasts, toast,
     fetchAll, sendRequest, accept, reject, cancel, removeFriend, block, unblock,
-    sendWhisper, openWhisper, closeWhisper, sendInvite, dismissInvite, bindSocket, reset,
+    openWhisper, closeWhisper, sendInvite, dismissInvite, bindSocket, reset,
   }
 })

@@ -37,7 +37,6 @@ export default class OtherPlayer {
     // 채팅 말풍선 (항상 최상단)
     this.chatBubble = new ChatBubble(scene, x, y - 72, 21)
 
-    this.bubbleTimer = null
     this._syncAttachments()
   }
 
@@ -95,12 +94,8 @@ export default class OtherPlayer {
     this.guildTag.setText(this.guildName ? `[${this.guildName}]` : '').setVisible(!!this.guildName)
   }
 
-  showChat(message) {
-    this.chatBubble.show(message)
-    if (this.bubbleTimer) clearTimeout(this.bubbleTimer)
-    this.bubbleTimer = setTimeout(() => {
-      this.chatBubble.hide()
-    }, 4000)
+  showChat(message, attachments = []) {
+    return this.chatBubble.show(message, attachments)
   }
 
   showEmote(emote) {

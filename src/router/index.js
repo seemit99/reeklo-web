@@ -1,6 +1,8 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
 import { useUserStore } from '@/stores/userStore'
 import { useRoomStore } from '@/stores/roomStore'
+import { registrationRoute } from '@/services/authSession'
+import { syncLocaleDocument } from '@/i18n'
 
 const routes = [
   {
@@ -74,6 +76,16 @@ router.beforeEach(async (to) => {
     userStore.logout()
     return { name: 'Login' }
   }
+  if (userStore.isLoggedIn && !userStore.user) {
+    await userStore.fetchMe().catch(() => {})
+    if (!userStore.user) return to.name === 'Login' ? true : { name: 'Login' }
+  }
+  if (userStore.isGuest) {
+    const memberRoutes = { Room: '방', Character: '캐릭터 꾸미기', Settings: '설정', Marketplace: '마켓', Guilds: '길드', Admin: '관리자' }
+    const panels = { character: '캐릭터 꾸미기', settings: '설정', marketplace: '마켓', guilds: '길드' }
+    const feature = memberRoutes[to.name] || (to.name === 'Plaza' && panels[String(to.query.panel)])
+    if (feature) return registrationRoute(userStore.avatarGender, feature)
+  }
   if (to.meta.requiresAdmin) {
     if (!userStore.user) await userStore.fetchMe().catch(() => {})
     if (userStore.user?.role !== 'ADMIN') return { name: 'Lobby' }
@@ -83,5 +95,7 @@ router.beforeEach(async (to) => {
     return { name: 'Plaza', params: { id: plaza.id } }
   }
 })
+
+router.afterEach(syncLocaleDocument)
 
 export default router

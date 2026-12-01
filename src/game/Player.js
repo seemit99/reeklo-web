@@ -46,8 +46,6 @@ export default class Player {
     // 채팅 말풍선 (숨김 상태, 항상 최상단)
     this.chatBubble = new ChatBubble(scene, x, y - 72, 31)
 
-    this.bubbleTimer = null
-
     // 리그/닉네임 위치 동기화는 물리 스텝이 끝난 뒤(postupdate)에 해야 함 —
     // update()에서 하면 한 프레임 전 위치에 그려져 카메라와 어긋나 떨려 보인다 (줌이 클수록 증폭)
     scene.events.on(Phaser.Scenes.Events.POST_UPDATE, this.syncVisuals, this)
@@ -131,12 +129,8 @@ export default class Player {
     this.rig.update(delta, this.isMoving)
   }
 
-  showChat(message) {
-    this.chatBubble.show(message)
-    if (this.bubbleTimer) clearTimeout(this.bubbleTimer)
-    this.bubbleTimer = setTimeout(() => {
-      this.chatBubble.hide()
-    }, 4000)
+  showChat(message, attachments = []) {
+    return this.chatBubble.show(message, attachments)
   }
 
   showEmote(emote) {

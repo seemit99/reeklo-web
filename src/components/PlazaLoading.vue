@@ -22,25 +22,27 @@
         </div>
 
         <p class="eyebrow">PLAZA TRAVEL</p>
-        <h1>{{ roomStore.plazaLoadingName || '광장으로 이동 중' }}</h1>
+        <h1>{{ roomStore.plazaLoadingName || t('core.ui.travelling') }}</h1>
         <p class="status">{{ roomStore.plazaLoadingMessage }}</p>
 
         <div class="progress-track">
           <span :style="{ width: `${roomStore.plazaLoadingProgress}%` }" />
         </div>
         <div class="steps" aria-hidden="true">
-          <span :class="{ active: roomStore.plazaLoadingProgress >= 20 }">광장 확인</span>
-          <span :class="{ active: roomStore.plazaLoadingProgress >= 55 }">캐릭터 준비</span>
-          <span :class="{ active: roomStore.plazaLoadingProgress >= 85 }">연결</span>
+          <span :class="{ active: roomStore.plazaLoadingProgress >= 20 }">{{ t('core.ui.checkPlaza') }}</span>
+          <span :class="{ active: roomStore.plazaLoadingProgress >= 55 }">{{ t('core.ui.prepareAvatar') }}</span>
+          <span :class="{ active: roomStore.plazaLoadingProgress >= 85 }">{{ t('core.ui.connect') }}</span>
         </div>
 
-        <p class="tip">TIP · 다른 광장으로 이동해도 친구와 채팅 연결은 유지돼요.</p>
+        <p class="tip">{{ t('core.ui.travelTip') }}</p>
       </main>
     </div>
   </Transition>
 </template>
 
 <script setup>
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n({ useScope: 'global' })
 import { useRoomStore } from '@/stores/roomStore'
 
 const roomStore = useRoomStore()

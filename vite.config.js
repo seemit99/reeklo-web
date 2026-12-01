@@ -31,6 +31,14 @@ export default defineConfig({
     }
   },
   build: {
-    outDir: 'dist'
+    outDir: 'dist',
+    rollupOptions: {
+      input: {
+        main: resolve(__dirname, 'index.html'),
+        game: resolve(__dirname, 'game/index.html'),
+        english: resolve(__dirname, 'en/index.html'),
+        englishGame: resolve(__dirname, 'en/game/index.html'),
+      },
+    },
   }
 })

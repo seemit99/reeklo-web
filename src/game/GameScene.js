@@ -1,9 +1,10 @@
+import { t, translateServerMessage } from '@/i18n'
 import Phaser from 'phaser'
 import Player from './Player'
 import OtherPlayer from './OtherPlayer'
 import MapManager from './MapManager'
 import ProximityDetector from './ProximityDetector'
-import CharacterRig from './CharacterRig'
+import CharacterRig, { DEFAULT_LAYER_ORDER } from './CharacterRig'
 import { DPR, ZOOM_MIN, ZOOM_MAX, ZOOM_DEFAULT, TEXT_RESOLUTION } from './display'
 import { DECOR_EMOJI } from './decor'
 
@@ -55,7 +56,7 @@ export default class GameScene extends Phaser.Scene {
   }
 
   create(data) {
-    const nickname = this.pendingNickname || data?.nickname || '나'
+    const nickname = this.pendingNickname || data?.nickname || t('world.me')
 
     this.mapManager = new MapManager(this)
     const { worldWidth, worldHeight } = this.mapManager.create()
@@ -65,7 +66,10 @@ export default class GameScene extends Phaser.Scene {
     const spawn = this.mapManager.getSpawnPoint()
     this.player = new Player(this, spawn.x, spawn.y, nickname, this.pendingGuildName)
     if (this.pendingRigPivots) this.player.rig.setPivots(this.pendingRigPivots)
-    if (this.pendingParts) this.player.setParts(this.pendingParts)
+    if (this.pendingParts) {
+      this.player.rig.setBaseGender(this.pendingAvatarGender)
+      this.player.setParts(this.pendingParts)
+    }
     if (this.pendingLayerOrder) this.player.rig.setLayerOrder(this.pendingLayerOrder)
 
     this.cameras.main.setBounds(0, 0, worldWidth, worldHeight)
@@ -109,12 +113,8 @@ export default class GameScene extends Phaser.Scene {
     this.proximityDetector.onLeave = (userId) => this.onProximityLeave?.(userId)
 
     // 선택한 가구를 키보드 Delete/Backspace로도 제거한다.
-    this.input.keyboard.on('keydown-DELETE', () => {
-      if (this.decorEditMode) this.removeSelectedDecoration()
-    })
-    this.input.keyboard.on('keydown-BACKSPACE', () => {
-      if (this.decorEditMode) this.removeSelectedDecoration()
-    })
+    this.input.keyboard.on('keydown-DELETE', (event) => this.handleDecorationDeleteKey(event))
+    this.input.keyboard.on('keydown-BACKSPACE', (event) => this.handleDecorationDeleteKey(event))
   }
 
   update(time, delta) {
@@ -190,8 +190,10 @@ export default class GameScene extends Phaser.Scene {
   }
 
   // 내 캐릭터 파츠/레이어 순서/뼈대 적용 (Vue → Scene) — create 전에 호출되면 보관 후 적용
-  applyCharacterParts(parts, layerOrder = null, rigPivots = null) {
+  applyCharacterParts(parts, layerOrder = null, rigPivots = null, avatarGender = 'female') {
+    this.pendingAvatarGender = avatarGender
     this.pendingParts = parts
+    this.player?.rig.setBaseGender(avatarGender)
     this.pendingLayerOrder = layerOrder
     this.pendingRigPivots = rigPivots
     if (rigPivots) this.player?.rig.setPivots(rigPivots)   // 파츠 적용 전에 (파츠 자체 피벗이 우선)
@@ -201,7 +203,8 @@ export default class GameScene extends Phaser.Scene {
 
   // 다른 유저 위치 업데이트 (Vue → Scene)
   // x/y가 null이면 아직 움직이지 않은 유저 → 스폰 지점에 생성
-  updateOtherPlayer(userId, x, y, direction, nickname, parts, layerOrder = null, rigPivots = null, guildName = null) {
+  updateOtherPlayer(userId, x, y, direction, nickname, parts, layerOrder = null, rigPivots = null, guildName = null, avatarGender = 'female') {
+    userId = String(userId)
     if (!this.otherPlayers.has(userId)) {
       if (x == null || y == null) {
         const spawn = this.mapManager.getSpawnPoint()
@@ -228,11 +231,7 @@ export default class GameScene extends Phaser.Scene {
           y: pointer.event?.clientY ?? 0,
         })
       })
-      if (rigPivots) other.rig.setPivots(rigPivots)
-      if (parts?.length > 0) {
-        other.setParts(parts)
-      }
-      if (layerOrder) other.rig.setLayerOrder(layerOrder)
+      this.setOtherPlayerAppearance(userId, parts, layerOrder, rigPivots, avatarGender)
     } else {
       const other = this.otherPlayers.get(userId)
       if (x != null && y != null) {
@@ -241,16 +240,31 @@ export default class GameScene extends Phaser.Scene {
       // 뒤늦게 닉네임/파츠를 알게 된 경우 반영 (userId 폴백 → 실제 닉네임)
       if (nickname && (other.nickname !== nickname || (guildName != null && other.guildName !== guildName))) {
         other.setIdentity(nickname, guildName == null ? other.guildName : guildName)
-      }
-      if (parts?.length > 0 && !other.hasCustomParts) {
-        other.setParts(parts)
+        other.guildTag.setVisible(this.showNicknames && !!other.guildName)
       }
     }
   }
 
   // 다른 유저 파츠만 업데이트 (Vue → Scene)
   setOtherPlayerParts(userId, parts) {
-    this.otherPlayers.get(userId)?.setParts(parts)
+    this.otherPlayers.get(String(userId))?.setParts(parts)
+  }
+
+  // Canonical appearance events are independent of position packets. Empty values
+  // explicitly restore base parts/pivots/layers; movement must never replay an old outfit.
+  setOtherPlayerAppearance(userId, parts, layerOrder = null, rigPivots = null, avatarGender = 'female') {
+    const other = this.otherPlayers.get(String(userId))
+    if (!other) return
+    const normalizedParts = Array.isArray(parts) ? parts : []
+    const normalizedLayers = layerOrder?.length ? layerOrder : DEFAULT_LAYER_ORDER
+    const normalizedPivots = rigPivots || {}
+    const signature = JSON.stringify([normalizedParts, normalizedLayers, normalizedPivots, avatarGender])
+    if (other.appearanceSignature === signature) return
+    other.appearanceSignature = signature
+    other.rig.setBaseGender(avatarGender)
+    other.rig.setPivots(normalizedPivots)
+    other.setParts(normalizedParts)
+    other.rig.setLayerOrder(normalizedLayers)
   }
 
   // 유저 퇴장 (Vue → Scene)
@@ -282,7 +296,14 @@ export default class GameScene extends Phaser.Scene {
 
   _makeDecorText(d) {
     const emoji = DECOR_EMOJI[d.type] || '❔'
-    const t = this.add.text(d.x, d.y, emoji, { fontSize: '72px', resolution: TEXT_RESOLUTION })
+    const t = this.add.text(d.x, d.y, emoji, {
+      fontSize: '72px',
+      fontFamily: '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif',
+      // Measure the actual glyph; Latin font metrics can crop color emoji.
+      testString: emoji,
+      padding: { x: 8, y: 8 },
+      resolution: TEXT_RESOLUTION,
+    })
       .setOrigin(0.5)
       .setDepth(2)            // 캐릭터(depth 5)보다 뒤
     t.setScale((d.flip ? -1 : 1) * (d.scale || 1), d.scale || 1)
@@ -294,12 +315,22 @@ export default class GameScene extends Phaser.Scene {
     for (const t of this.decorations.values()) t.destroy()
     this.decorations.clear()
     this.selectedDecorId = null
-    for (const d of list || []) {
-      const id = d.id || `d${++this._decorSeq}`
+    const entries = Array.isArray(list) ? list : []
+    const reserved = new Set(entries.map(d => String(d.id ?? '')).filter(Boolean))
+    for (const d of entries) {
+      const candidate = String(d.id ?? '')
+      const id = candidate && !this.decorations.has(candidate) ? candidate : this._nextDecorationId(reserved)
       const t = this._makeDecorText({ ...d, id })
       this.decorations.set(id, t)
     }
     if (this.decorEditMode) this._refreshDecorInteractivity()
+    this.onDecorSelect?.(null)
+  }
+
+  _nextDecorationId(reserved = new Set()) {
+    let id
+    do { id = `d${++this._decorSeq}` } while (this.decorations.has(id) || reserved.has(id))
+    return id
   }
 
   setDecorEditMode(on) {
@@ -332,6 +363,7 @@ export default class GameScene extends Phaser.Scene {
   }
 
   _selectDecor(id) {
+    if (!this.decorations.has(id)) id = null
     // 이전 선택 강조 해제
     if (this.selectedDecorId) {
       const prev = this.decorations.get(this.selectedDecorId)
@@ -343,9 +375,21 @@ export default class GameScene extends Phaser.Scene {
     this.onDecorSelect?.(id)
   }
 
+  selectDecoration(id) {
+    if (this.decorEditMode) this._selectDecor(String(id))
+  }
+
+  handleDecorationDeleteKey(event) {
+    const active = typeof document === 'undefined' ? null : document.activeElement
+    if (!this.decorEditMode || !this.selectedDecorId || active?.isContentEditable
+      || ['INPUT', 'TEXTAREA', 'SELECT'].includes(active?.tagName)) return
+    event?.preventDefault?.()
+    this.removeSelectedDecoration()
+  }
+
   addDecoration(type) {
     const cam = this.cameras.main
-    const id = `d${++this._decorSeq}`
+    const id = this._nextDecorationId()
     const t = this._makeDecorText({
       id, type,
       x: cam.midPoint.x, y: cam.midPoint.y, scale: 1, flip: false,
@@ -359,6 +403,7 @@ export default class GameScene extends Phaser.Scene {
   }
 
   removeSelectedDecoration() {
+    if (!this.decorEditMode) return
     const id = this.selectedDecorId
     if (!id) return
     this.decorations.get(id)?.destroy()
@@ -404,11 +449,11 @@ export default class GameScene extends Phaser.Scene {
   }
 
   // 채팅 말풍선 표시 (Vue → Scene)
-  showChatBubble(userId, message) {
+  showChatBubble(userId, message, attachments = []) {
     if (userId === '__me__') {
-      this.player?.showChat(message)
+      this.player?.showChat(message, attachments)
     } else if (this.otherPlayers.has(userId)) {
-      this.otherPlayers.get(userId).showChat(message)
+      this.otherPlayers.get(userId).showChat(message, attachments)
     }
   }
 }

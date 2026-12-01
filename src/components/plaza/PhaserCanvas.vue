@@ -3,13 +3,17 @@
 </template>
 
 <script setup>
+import { useI18n } from 'vue-i18n'
+import { translateServerMessage, localeTag } from '@/i18n'
+const { t } = useI18n({ useScope: 'global' })
+
 import { ref, onMounted, onUnmounted, watch } from 'vue'
 import Phaser from 'phaser'
 import GameScene from '@/game/GameScene'
 import { DPR } from '@/game/display'
 
 const props = defineProps({
-  nickname: { type: String, default: '나' },
+  nickname: { type: String, default: '' },
   guildName: { type: String, default: '' },
   plazaId:  { type: [String, Number], required: true }
 })
@@ -44,7 +48,7 @@ onMounted(() => {
 
   game.events.once('ready', () => {
     scene = game.scene.getScene('GameScene')
-    scene.setNickname(props.nickname)
+    scene.setNickname(props.nickname || t('world.me'))
     scene.setGuildName(props.guildName)
 
     scene.onPositionUpdate  = (pos) => emit('positionUpdate', pos)
@@ -74,16 +78,18 @@ function onResize() {
 }
 
 defineExpose({
-  applyMyCharacterParts: (parts, layerOrder = null, rigPivots = null) =>
-    scene?.applyCharacterParts(parts, layerOrder, rigPivots),
-  updateOtherPlayer: (userId, x, y, direction, nickname, parts, layerOrder = null, rigPivots = null, guildName = null) =>
-    scene?.updateOtherPlayer(userId, x, y, direction, nickname, parts, layerOrder, rigPivots, guildName),
+  applyMyCharacterParts: (parts, layerOrder = null, rigPivots = null, avatarGender = 'female') =>
+    scene?.applyCharacterParts(parts, layerOrder, rigPivots, avatarGender),
+  updateOtherPlayer: (userId, x, y, direction, nickname, parts, layerOrder = null, rigPivots = null, guildName = null, avatarGender = 'female') =>
+    scene?.updateOtherPlayer(userId, x, y, direction, nickname, parts, layerOrder, rigPivots, guildName, avatarGender),
   setOtherPlayerParts: (userId, parts) =>
     scene?.setOtherPlayerParts(userId, parts),
+  setOtherPlayerAppearance: (userId, parts, layerOrder = null, rigPivots = null, avatarGender = 'female') =>
+    scene?.setOtherPlayerAppearance(userId, parts, layerOrder, rigPivots, avatarGender),
   removeOtherPlayer: (userId) =>
     scene?.removeOtherPlayer(userId),
-  showChatBubble: (userId, message) =>
-    scene?.showChatBubble(userId, message),
+  showChatBubble: (userId, message, attachments = []) =>
+    scene?.showChatBubble(userId, message, attachments),
   setZoom: (z) =>
     scene?.setUserZoom(z),
   setNicknamesVisible: (v) =>
@@ -98,6 +104,7 @@ defineExpose({
   loadDecorations: (list) => scene?.loadDecorations(list),
   setDecorEditMode: (on) => scene?.setDecorEditMode(on),
   addDecoration: (type) => scene?.addDecoration(type),
+  selectDecoration: (id) => scene?.selectDecoration(id),
   removeSelectedDecoration: () => scene?.removeSelectedDecoration(),
   scaleSelectedDecoration: (d) => scene?.scaleSelectedDecoration(d),
   flipSelectedDecoration: () => scene?.flipSelectedDecoration(),

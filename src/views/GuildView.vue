@@ -1,10 +1,12 @@
 <template>
   <div class="guild-view">
     <header class="header">
-      <h2>⚔️ 길드</h2>
+      <h2>{{ t('world.guilds') }}</h2>
     </header>
 
     <p v-if="message" class="message">{{ message }}</p>
+    <p v-if="gatherError" class="message" role="alert">{{ gatherError }}</p>
+    <p v-if="chatStore.guildError" class="message" role="alert">{{ chatStore.guildError }} <button @click="load">{{ t('world.checkAgain') }}</button></p>
 
     <!-- 내 길드 -->
     <section v-if="myGuild" class="my-guild">
@@ -12,63 +14,69 @@
         <span class="tag">[{{ myGuild.tag }}]</span>
         <div class="banner-info">
           <h3>{{ myGuild.name }}</h3>
-          <p class="desc">{{ myGuild.description || '소개가 없습니다.' }}</p>
-          <p class="sub">🎮 {{ myGuild.gameType }} · 멤버 {{ myGuild.currentMembers }}/{{ myGuild.maxMembers }}</p>
+          <p class="desc">{{ myGuild.description || t('world.noDescriptionYet') }}</p>
+          <p class="sub">{{ t('world.members', { value1: myGuild.gameType, value2: myGuild.currentMembers, value3: myGuild.maxMembers }) }}</p>
+          <button class="gather-btn" :disabled="gathering || !myGuild.leaderId" @click="gatherAtLeaderPlaza">
+            {{ gathering ? t('world.checkingThePlaza') : t('world.meetAtTheLeaderSPlaza') }}
+          </button>
         </div>
       </div>
 
-      <h4 class="section-label">멤버</h4>
+      <h4 class="section-label">{{ t('world.member') }}</h4>
       <div class="member-list">
         <div v-for="m in myGuild.members" :key="m.userId" class="member-row">
           <span class="dot" :class="{ on: m.online }" />
           <span class="role-badge" :class="m.role.toLowerCase()">{{ roleLabel(m.role) }}</span>
           <span class="m-name">{{ m.nickname }}</span>
           <span class="m-actions" v-if="canManage && m.role !== 'MASTER' && m.userId !== myUserId">
-            <button v-if="myGuild.myRole === 'MASTER' && m.role === 'MEMBER'" class="mini" @click="setRole(m, 'OFFICER')">임원 임명</button>
-            <button v-if="myGuild.myRole === 'MASTER' && m.role === 'OFFICER'" class="mini" @click="setRole(m, 'MEMBER')">임원 해제</button>
-            <button v-if="myGuild.myRole === 'MASTER'" class="mini" @click="setRole(m, 'MASTER')" title="마스터 위임">위임</button>
-            <button class="mini danger" @click="kick(m)">추방</button>
+            <button v-if="myGuild.myRole === 'MASTER' && m.role === 'MEMBER'" class="mini" @click="setRole(m, 'OFFICER')">{{ t('world.promoteToOfficer') }}</button>
+            <button v-if="myGuild.myRole === 'MASTER' && m.role === 'OFFICER'" class="mini" @click="setRole(m, 'MEMBER')">{{ t('world.removeOfficerRole') }}</button>
+            <button v-if="myGuild.myRole === 'MASTER'" class="mini" @click="setRole(m, 'MASTER')" :title="t('world.transferLeadership')">{{ t('world.transfer') }}</button>
+            <button class="mini danger" @click="kick(m)">{{ t('world.remove') }}</button>
           </span>
         </div>
       </div>
 
-      <h4 class="section-label">길드 채팅</h4>
+      <h4 class="section-label">{{ t('world.guildChat') }}</h4>
       <div class="guild-chat">
+        <div class="chat-status">
+          <span>{{ socketStore.connected ? t('world.connected') : t('world.reconnectingYourDraftIsSafe') }}</span>
+        </div>
         <div ref="chatEl" class="chat-log">
-          <div v-for="(m, i) in chat" :key="i" class="chat-msg" :class="{ mine: String(m.userId) === String(myUserId) }">
+          <button v-if="chatStore.guildHasMore" :disabled="chatStore.guildLoading" class="history-button" @click="loadOlder">{{ t('world.viewOlderMessages') }}</button>
+          <p v-if="chatStore.guildLoading" class="history-status" role="status">{{ t('world.loadingHistory') }}</p>
+          <div v-for="m in chat" :key="m.id" class="chat-msg" :class="{ mine: String(m.userId) === String(myUserId) }">
             <span class="chat-nick">{{ m.nickname }}</span>
-            <span class="chat-text">{{ m.message }}</span>
+            <div class="chat-content"><span class="chat-text">{{ m.message }}</span><ChatImage v-for="attachment in m.attachments ?? []" :key="attachment.id" :attachment="attachment" /></div>
+            <time :datetime="m.timestamp" :title="new Date(m.timestamp).toLocaleString(localeTag())">{{ formatTime(m.timestamp) }}</time>
           </div>
-          <p v-if="!chat.length" class="empty">첫 메시지를 남겨보세요</p>
+          <p v-if="!chat.length && !chatStore.guildLoading" class="empty">{{ t('world.startTheConversation') }}</p>
         </div>
-        <div class="chat-input">
-          <input v-model="chatText" placeholder="길드원에게 메시지..." maxlength="500" @keyup.enter="sendChat" />
-          <button @click="sendChat">전송</button>
-        </div>
+        <ChatComposer :key="myGuild.id" :send="sendChat" :disabled="!socketStore.connected" :placeholder="t('world.messageYourGuild')" />
       </div>
 
       <div class="guild-footer">
-        <button class="leave" @click="leave">{{ myGuild.myRole === 'MASTER' && myGuild.currentMembers === 1 ? '길드 해체' : '길드 탈퇴' }}</button>
+        <button class="leave" @click="leave">{{ myGuild.myRole === 'MASTER' && myGuild.currentMembers === 1 ? t('world.disbandGuild') : t('world.leaveGuild') }}</button>
       </div>
     </section>
 
     <!-- 길드 없음 → 둘러보기 + 창설 -->
     <section v-else class="browse">
       <div class="browse-head">
-        <h4 class="section-label">길드 둘러보기</h4>
-        <button class="create-btn" @click="showCreate = true">+ 길드 창설</button>
+        <h4 class="section-label">{{ t('world.browseGuilds') }}</h4>
+        <button class="create-btn" @click="showCreate = true">{{ t('world.createGuild') }}</button>
       </div>
       <div class="filter">
         <button v-for="g in GAMES" :key="g" :class="{ active: gameFilter === g }" @click="selectGame(g)">{{ g }}</button>
       </div>
-      <div v-if="loading" class="empty">불러오는 중...</div>
-      <div v-else-if="!guilds.length" class="empty">길드가 없어요. 첫 길드를 창설해보세요!</div>
+      <div v-if="loading" class="empty">{{ t('world.loading') }}</div>
+      <div v-else-if="!guilds.length" class="empty">{{ t('world.noGuildsYetCreateTheFirstOne') }}</div>
       <div v-else class="guild-grid">
         <div v-for="g in guilds" :key="g.id" class="guild-card">
           <div class="card-top"><span class="tag">[{{ g.tag }}]</span><span class="g-name">{{ g.name }}</span></div>
-          <p class="desc">{{ g.description || '소개가 없습니다.' }}</p>
+          <p class="desc">{{ g.description || t('world.noDescriptionYet') }}</p>
           <p class="sub">🎮 {{ g.gameType }} · {{ g.currentMembers }}/{{ g.maxMembers }}</p>
-          <button class="join" :disabled="busy" @click="join(g)">가입</button>
+          <button class="join" :disabled="busy" @click="join(g)">{{ t('world.join') }}</button>
         </div>
       </div>
     </section>
@@ -76,16 +84,16 @@
     <!-- 창설 모달 -->
     <div v-if="showCreate" class="modal-overlay" @click.self="showCreate = false">
       <div class="modal">
-        <h3>길드 창설</h3>
-        <input v-model="form.name" placeholder="길드 이름 (2~30자)" maxlength="30" />
-        <input v-model="form.tag" placeholder="태그 (영문/숫자 2~6자)" maxlength="6" />
-        <textarea v-model="form.description" placeholder="길드 소개 (선택)" rows="2" maxlength="200" />
+        <h3>{{ t('world.createGuild2') }}</h3>
+        <input v-model="form.name" :placeholder="t('world.guildNameCharacters')" maxlength="30" />
+        <input v-model="form.tag" :placeholder="t('world.tagLettersOrNumbers')" maxlength="6" />
+        <textarea v-model="form.description" :placeholder="t('world.guildDescriptionOptional')" rows="2" maxlength="200" />
         <select v-model="form.gameType">
           <option v-for="g in GAMES.slice(1)" :key="g" :value="g">{{ g }}</option>
         </select>
         <div class="modal-actions">
-          <button @click="showCreate = false">취소</button>
-          <button class="primary" :disabled="busy" @click="create">창설</button>
+          <button @click="showCreate = false">{{ t('world.cancel') }}</button>
+          <button class="primary" :disabled="busy" @click="create">{{ t('world.create') }}</button>
         </div>
       </div>
     </div>
@@ -93,41 +101,50 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { translateServerMessage, localeTag } from '@/i18n'
+const { t } = useI18n({ useScope: 'global' })
+
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import api from '@/services/api'
 import { useUserStore } from '@/stores/userStore'
 import { useSocketStore } from '@/stores/socketStore'
+import { useChatStore } from '@/stores/chatStore'
+import ChatComposer from '@/components/social/ChatComposer.vue'
+import ChatImage from '@/components/social/ChatImage.vue'
 
 const userStore = useUserStore()
 const socketStore = useSocketStore()
+const chatStore = useChatStore()
+const router = useRouter()
 const myUserId = computed(() => userStore.user?.id)
 
-// 길드 채팅 (휘발성)
-const chat = ref([])
-const chatText = ref('')
+const chat = computed(() => chatStore.guildMessages)
 const chatEl = ref(null)
-function onGuildChat(m) {
-  chat.value.push(m)
-  if (chat.value.length > 200) chat.value.shift()
+watch(() => chat.value.at(-1)?.id, () => {
   nextTick(() => { if (chatEl.value) chatEl.value.scrollTop = chatEl.value.scrollHeight })
+})
+function formatTime(value) { return new Date(value).toLocaleTimeString(localeTag(), { hour: '2-digit', minute: '2-digit' }) }
+async function loadOlder() {
+  const previousHeight = chatEl.value?.scrollHeight ?? 0
+  const previousTop = chatEl.value?.scrollTop ?? 0
+  await chatStore.loadGuildHistory(true)
+  await nextTick()
+  if (chatEl.value) chatEl.value.scrollTop = previousTop + chatEl.value.scrollHeight - previousHeight
 }
-function sendChat() {
-  const message = chatText.value.trim()
-  if (!message) return
-  socketStore.client?.emit('guild:chat', { message })
-  chatText.value = ''
-}
-onMounted(() => socketStore.client?.on('guild:chat', onGuildChat))
-onUnmounted(() => socketStore.client?.off('guild:chat', onGuildChat))
+function sendChat(text, attachments) { return chatStore.send(socketStore.client, 'guild', text, attachments) }
 
 const GAMES = ['ALL', 'LOL', 'VALORANT', 'OVERWATCH', 'PUBG']
-function roleLabel(r) { return { MASTER: '마스터', OFFICER: '임원', MEMBER: '멤버' }[r] || r }
+function roleLabel(r) { return { MASTER: t('world.leader'), OFFICER: t('world.officer'), MEMBER: t('world.member') }[r] || r }
 
-const myGuild = ref(null)
+const myGuild = computed(() => chatStore.guild)
 const guilds = ref([])
 const gameFilter = ref('ALL')
 const loading = ref(true)
 const busy = ref(false)
+const gathering = ref(false)
+const gatherError = ref('')
 const message = ref('')
 const showCreate = ref(false)
 const form = reactive({ name: '', tag: '', description: '', gameType: 'LOL' })
@@ -136,13 +153,34 @@ const canManage = computed(() => ['MASTER', 'OFFICER'].includes(myGuild.value?.m
 
 function flash(m) { message.value = m; setTimeout(() => { message.value = '' }, 3000) }
 
+async function gatherAtLeaderPlaza() {
+  const leaderId = myGuild.value?.leaderId
+  const guildId = myGuild.value?.id
+  if (!leaderId || gathering.value) return
+  gathering.value = true
+  gatherError.value = ''
+  try {
+    const response = await api.get(`/api/plazas/user/${leaderId}`)
+    if (String(myGuild.value?.id) !== String(guildId) || String(myGuild.value?.leaderId) !== String(leaderId)) {
+      gatherError.value = t('world.guildDetailsHaveChangedPleaseCheckAgain')
+      return
+    }
+    const id = response.data.data?.id
+    if (id == null) throw new Error(t('world.couldNotVerifyThePlazaDetails'))
+    await router.push({ name: 'Plaza', params: { id }, query: {} })
+  } catch (error) {
+    gatherError.value = translateServerMessage(error.response?.data?.message, t('world.couldNotVisitTheLeaderSPlaza'))
+  } finally {
+    gathering.value = false
+  }
+}
+
 async function load() {
   loading.value = true
   try {
-    const me = await api.get('/api/guilds/me')
-    myGuild.value = me.data.data
+    await chatStore.syncGuild()
     if (!myGuild.value) await loadList()
-  } catch { /* 무시 */ } finally {
+  } catch { flash(t('world.couldNotLoadTheGuildListPlease')) } finally {
     loading.value = false
   }
 }
@@ -150,52 +188,58 @@ async function loadList() {
   const res = await api.get('/api/guilds', { params: gameFilter.value === 'ALL' ? {} : { gameType: gameFilter.value } })
   guilds.value = res.data.data ?? []
 }
-function selectGame(g) { gameFilter.value = g; loadList() }
+async function selectGame(g) { gameFilter.value = g; try { await loadList() } catch { flash(t('world.couldNotLoadTheGuildList')) } }
 
 async function create() {
   busy.value = true
   try {
     const res = await api.post('/api/guilds', { ...form })
-    myGuild.value = res.data.data
+    chatStore.setGuild(res.data.data)
+    await chatStore.syncGuild()
     showCreate.value = false
-    flash(res.data.message)
-  } catch (e) { flash(e.response?.data?.message ?? '창설 실패') } finally { busy.value = false }
+    flash(translateServerMessage(res.data.message, t('world.guildCreated')))
+  } catch (e) { flash(translateServerMessage(e.response?.data?.message, t('world.couldNotCreateTheGuild'))) } finally { busy.value = false }
 }
 async function join(g) {
   busy.value = true
   try {
     const res = await api.post(`/api/guilds/${g.id}/join`)
-    myGuild.value = res.data.data
-    flash(res.data.message)
-  } catch (e) { flash(e.response?.data?.message ?? '가입 실패') } finally { busy.value = false }
+    chatStore.setGuild(res.data.data)
+    await chatStore.syncGuild()
+    flash(translateServerMessage(res.data.message, t('world.guildJoined')))
+  } catch (e) { flash(translateServerMessage(e.response?.data?.message, t('world.couldNotJoinTheGuild'))) } finally { busy.value = false }
 }
 async function leave() {
-  if (!confirm(myGuild.value.myRole === 'MASTER' && myGuild.value.currentMembers === 1 ? '길드를 해체할까요?' : '길드를 탈퇴할까요?')) return
+  if (!confirm(myGuild.value.myRole === 'MASTER' && myGuild.value.currentMembers === 1 ? t('world.disbandThisGuild') : t('world.leaveThisGuild'))) return
   try {
     const res = await api.post('/api/guilds/leave')
-    myGuild.value = null
-    flash(res.data.message)
+    chatStore.setGuild(null)
+    await chatStore.syncGuild()
+    flash(translateServerMessage(res.data.message, t('world.guildLeft')))
     await loadList()
-  } catch (e) { flash(e.response?.data?.message ?? '탈퇴 실패') }
+  } catch (e) { flash(translateServerMessage(e.response?.data?.message, t('world.couldNotLeaveTheGuild'))) }
 }
 async function kick(m) {
-  if (!confirm(`${m.nickname}님을 추방할까요?`)) return
+  if (!confirm(t('world.removeFromThisGuild', { value1: m.nickname }))) return
   try {
     await api.delete(`/api/guilds/members/${m.userId}`)
-    myGuild.value = (await api.get('/api/guilds/me')).data.data
-  } catch (e) { flash(e.response?.data?.message ?? '추방 실패') }
+    await chatStore.syncGuild()
+  } catch (e) { flash(translateServerMessage(e.response?.data?.message, t('world.couldNotRemoveThisMember'))) }
 }
 async function setRole(m, role) {
-  const labels = { OFFICER: '임원 임명', MEMBER: '임원 해제', MASTER: '마스터 위임' }
-  if (role === 'MASTER' && !confirm(`${m.nickname}님에게 마스터를 위임할까요? (본인은 임원이 됩니다)`)) return
+  const labels = { OFFICER: t('world.promoteToOfficer'), MEMBER: t('world.removeOfficerRole'), MASTER: t('world.transferLeadership') }
+  if (role === 'MASTER' && !confirm(t('world.transferLeadershipToYouWillBecomeAn', { value1: m.nickname }))) return
   try {
     await api.put(`/api/guilds/members/${m.userId}/role`, { role })
-    myGuild.value = (await api.get('/api/guilds/me')).data.data
-    flash(labels[role] + ' 완료')
-  } catch (e) { flash(e.response?.data?.message ?? '변경 실패') }
+    await chatStore.syncGuild()
+    flash(t('world.completed', { value1: labels[role] }))
+  } catch (e) { flash(translateServerMessage(e.response?.data?.message, t('world.couldNotSaveTheChange'))) }
 }
 
 onMounted(load)
+watch(() => myGuild.value?.id, (id, previous) => {
+  if (!id && previous) loadList().catch(() => flash(t('world.couldNotLoadTheGuildList')))
+})
 </script>
 
 <style scoped>
@@ -212,6 +256,7 @@ onMounted(load)
 .banner-info h3 { font-size: 1.2rem; }
 .banner-info .desc { color: #bbb; font-size: 0.85rem; margin: 4px 0; }
 .banner-info .sub { color: #888; font-size: 0.8rem; }
+.gather-btn { margin-top:10px; padding:8px 12px; border:1px solid #38bdf8; border-radius:8px; background:#17354a; color:#bae6fd; cursor:pointer; }
 
 .member-list { display: flex; flex-direction: column; gap: 6px; }
 .member-row { display: flex; align-items: center; gap: 8px; background: #111a24; border-radius: 8px; padding: 9px 12px; }
@@ -225,12 +270,19 @@ onMounted(load)
 .mini { background: #172634; border: 1px solid #444; border-radius: 6px; color: #ccc; padding: 4px 8px; cursor: pointer; font-size: 0.72rem; }
 .mini:hover { border-color: #38bdf8; }
 .mini.danger { color: #f87171; }
-.guild-chat { background: #111a24; border: 1px solid #24313d; border-radius: 10px; display: flex; flex-direction: column; height: 260px; }
+.guild-chat { background: #111a24; border: 1px solid #24313d; border-radius: 10px; display: flex; flex-direction: column; height: 420px; max-height: 72vh; }
+.chat-content { min-width: 0; flex: 1; }
+.chat-log { min-height: 80px; }
 .chat-log { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 6px; }
 .chat-msg { display: flex; gap: 6px; font-size: 0.85rem; align-items: baseline; }
 .chat-msg.mine .chat-nick { color: #7dd3fc; }
 .chat-nick { color: #ffcc88; font-weight: 600; flex-shrink: 0; }
 .chat-text { color: #ddd; word-break: break-word; }
+.chat-status { display:flex; justify-content:space-between; gap:8px; padding:8px 10px; color:#aebecb; font-size:.75rem; }
+.chat-status button,.history-button { background:#172634; color:#c6e8ff; border:1px solid #486174; border-radius:6px; padding:4px 8px; cursor:pointer; }
+.history-status { margin:4px 0; color:#aebecb; font-size:.75rem; }
+.chat-msg time { margin-left:auto; color:#93a4b4; font-size:.65rem; white-space:nowrap; }
+button:disabled { opacity:.5; cursor:default; }
 .chat-input { display: flex; gap: 6px; padding: 10px; border-top: 1px solid #24313d; }
 .chat-input input { flex: 1; background: #172634; border: 1px solid #444; border-radius: 8px; color: #fff; padding: 8px 12px; outline: none; }
 .chat-input button { background: #38bdf8; border: none; border-radius: 8px; color: #fff; padding: 0 16px; cursor: pointer; }

@@ -3,14 +3,16 @@
     <span class="tb-icon">👾</span>
     <span class="tb-title">Reeklo</span>
     <div class="tb-controls">
-      <button class="tb-btn" title="최소화" @click="controls.minimize?.()">&#x2500;</button>
-      <button class="tb-btn" title="최대화/복원" @click="controls.maximizeToggle?.()">&#x25A1;</button>
-      <button class="tb-btn close" title="닫기" @click="controls.close?.()">&#x2715;</button>
+      <button class="tb-btn" :title="t('core.ui.minimize')" @click="controls.minimize?.()">&#x2500;</button>
+      <button class="tb-btn" :title="t('core.ui.maximize')" @click="controls.maximizeToggle?.()">&#x25A1;</button>
+      <button class="tb-btn close" :title="t('core.ui.close')" @click="controls.close?.()">&#x2715;</button>
     </div>
   </div>
 </template>
 
 <script setup>
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n({ useScope: 'global' })
 const controls = window.electronAPI?.windowControls ?? {}
 </script>
 

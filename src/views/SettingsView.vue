@@ -1,23 +1,28 @@
 <template>
   <div class="settings-view">
     <div class="header">
-      <h2>설정</h2>
+      <h2>{{ t('core.ui.settings') }}</h2>
     </div>
 
     <div class="sections">
+      <section>
+        <h3>{{ t('core.language') }}</h3>
+        <LanguageSwitcher />
+        <p class="hint">{{ t('core.deviceLanguage') }}</p>
+      </section>
       <!-- 음성 -->
       <section>
-        <h3>🎙️ 음성 채팅</h3>
+        <h3>{{ t('core.ui.voiceChat') }}</h3>
         <label class="row">
-          <span>광장 음성 채팅 <small>끄면 다른 유저와 음성이 연결되지 않아요</small></span>
+          <span>{{ t('core.ui.plazaVoice') }} <small>{{ t('core.ui.voiceHint') }}</small></span>
           <input type="checkbox" :checked="s.voiceEnabled" @change="set('voiceEnabled', $event.target.checked)" />
         </label>
         <label class="row">
-          <span>내 마이크 음소거</span>
+          <span>{{ t('core.ui.muteMic') }}</span>
           <input type="checkbox" :checked="s.micMuted" @change="set('micMuted', $event.target.checked)" />
         </label>
         <label class="row">
-          <span>상대 음성 볼륨 <small>{{ s.voiceVolume }}%</small></span>
+          <span>{{ t('core.ui.voiceVolume') }} <small>{{ s.voiceVolume }}%</small></span>
           <input
             type="range" min="0" max="100" step="5"
             :value="s.voiceVolume"
@@ -28,121 +33,130 @@
 
       <!-- 채팅/표시 -->
       <section>
-        <h3>💬 채팅 · 표시</h3>
+        <h3>{{ t('core.ui.chatDisplay') }}</h3>
         <label class="row">
-          <span>머리 위 채팅 말풍선 숨기기</span>
+          <span>{{ t('core.ui.hideBubbles') }}</span>
           <input type="checkbox" :checked="s.hideChatBubbles" @change="set('hideChatBubbles', $event.target.checked)" />
         </label>
         <label class="row">
-          <span>캐릭터 닉네임 표시</span>
+          <span>{{ t('core.ui.showNames') }}</span>
           <input type="checkbox" :checked="s.showNicknames" @change="set('showNicknames', $event.target.checked)" />
         </label>
-        <p class="hint">특정 유저의 채팅 무시는 캐릭터 우클릭 → 차단, 또는 친구 패널의 차단 탭에서 관리해요.</p>
+        <p class="hint">{{ t('core.ui.blockHint') }}</p>
       </section>
 
       <!-- 소셜 -->
       <section>
-        <h3>👥 소셜</h3>
+        <h3>{{ t('core.ui.social') }}</h3>
         <label class="row">
-          <span>친구 요청 받기</span>
+          <span>{{ t('core.ui.friendRequests') }}</span>
           <select :value="s.friendRequests" @change="set('friendRequests', $event.target.value)">
-            <option value="all">모두에게</option>
-            <option value="none">받지 않음</option>
+            <option value="all">{{ t('core.ui.everyone') }}</option>
+            <option value="none">{{ t('core.ui.nobody') }}</option>
           </select>
         </label>
         <label class="row">
-          <span>귓속말 허용</span>
+          <span>{{ t('core.ui.whispers') }}</span>
           <select :value="s.whisper" @change="set('whisper', $event.target.value)">
-            <option value="all">모두에게</option>
-            <option value="friends">친구만</option>
-            <option value="none">받지 않음</option>
+            <option value="all">{{ t('core.ui.everyone') }}</option>
+            <option value="friends">{{ t('core.ui.friendsOnly') }}</option>
+            <option value="none">{{ t('core.ui.nobody') }}</option>
           </select>
         </label>
         <label class="row">
-          <span>방/파티 초대 무시</span>
+          <span>{{ t('core.ui.ignoreInvites') }}</span>
           <input type="checkbox" :checked="s.ignoreInvites" @change="set('ignoreInvites', $event.target.checked)" />
         </label>
         <label class="row">
-          <span>친구 접속 알림</span>
+          <span>{{ t('core.ui.friendNotifications') }}</span>
           <input type="checkbox" :checked="s.notifyFriendOnline" @change="set('notifyFriendOnline', $event.target.checked)" />
         </label>
       </section>
 
       <!-- 프로필 -->
       <section>
-        <h3>🪪 프로필</h3>
+        <h3>{{ t('core.ui.profile') }}</h3>
         <label class="row col">
-          <span>자기소개</span>
-          <textarea v-model="profileForm.bio" rows="2" maxlength="200" placeholder="다른 유저에게 보여질 소개" />
+          <span>{{ t('core.ui.bio') }}</span>
+          <textarea v-model="profileForm.bio" rows="2" maxlength="200" :placeholder="t('core.ui.bioHint')" />
         </label>
         <label class="row">
-          <span>주력 게임</span>
-          <input v-model="profileForm.mainGame" maxlength="50" placeholder="예: 발로란트" />
+          <span>{{ t('core.ui.mainGame') }}</span>
+          <input v-model="profileForm.mainGame" maxlength="50" :placeholder="t('core.ui.gameExample')" />
         </label>
-        <button class="btn primary" @click="saveProfile">프로필 저장</button>
+        <button class="btn primary" @click="saveProfile">{{ t('core.ui.saveProfile') }}</button>
         <p v-if="profileMsg" class="hint">{{ profileMsg }}</p>
       </section>
 
       <!-- 계정 -->
       <section>
-        <h3>🔐 계정</h3>
+        <h3>{{ t('core.ui.account') }}</h3>
         <div class="row">
-          <span>비밀번호 변경</span>
-          <button class="btn" @click="showPwChange = !showPwChange">변경</button>
+          <span>{{ t('core.ui.changePassword') }}</span>
+          <button class="btn" @click="showPwChange = !showPwChange">{{ t('core.ui.change') }}</button>
         </div>
         <div v-if="showPwChange" class="pw-form">
-          <input v-model="pw.current" type="password" placeholder="현재 비밀번호" />
-          <input v-model="pw.next" type="password" placeholder="새 비밀번호 (6자 이상)" />
-          <input v-model="pw.confirm" type="password" placeholder="새 비밀번호 확인" />
-          <button class="btn primary" @click="changePassword">변경하기</button>
+          <input v-model="pw.current" type="password" :placeholder="t('core.ui.currentPassword')" />
+          <input v-model="pw.next" type="password" :placeholder="t('core.ui.newPassword')" />
+          <input v-model="pw.confirm" type="password" :placeholder="t('core.ui.confirmNew')" />
+          <button class="btn primary" @click="changePassword">{{ t('core.ui.applyChange') }}</button>
           <p v-if="pwMessage" class="hint">{{ pwMessage }}</p>
         </div>
         <div class="row">
           <span>
-            비밀번호 찾기 질문
-            <small>{{ recoveryStatus.configured ? recoveryStatus.question : '아직 설정되지 않았습니다.' }}</small>
+            {{ t('core.ui.recoveryQuestion') }}
+            <small>{{ recoveryStatus.configured ? recoveryQuestionLabel(recoveryStatus.question) : t('core.ui.notConfigured') }}</small>
           </span>
           <button class="btn" @click="showRecoveryForm = !showRecoveryForm">
-            {{ recoveryStatus.configured ? '변경' : '설정' }}
+            {{ recoveryStatus.configured ? t('core.ui.change') : t('core.ui.settings') }}
           </button>
         </div>
         <div v-if="showRecoveryForm" class="pw-form">
           <input
             v-model="recoveryForm.currentPassword"
             type="password"
-            placeholder="현재 비밀번호"
+            :placeholder="t('core.ui.currentPassword')"
             autocomplete="current-password"
           />
-          <select v-model="recoveryForm.question" aria-label="비밀번호 찾기 질문">
-            <option v-for="question in RECOVERY_QUESTIONS" :key="question" :value="question">
-              {{ question }}
+          <select v-model="recoveryForm.question" :aria-label="t('core.ui.recoveryQuestion')">
+            <option v-for="(question, questionIndex) in RECOVERY_QUESTIONS" :key="question" :value="question">
+              {{ t(`core.recovery.${questionIndex}`) }}
             </option>
           </select>
           <input
             v-model="recoveryForm.answer"
             type="password"
-            placeholder="질문의 답변"
+            :placeholder="t('core.ui.recoveryAnswer')"
             autocomplete="off"
             minlength="2"
             maxlength="100"
           />
-          <button class="btn primary" @click="saveRecoveryQuestion">질문 저장</button>
-          <p class="hint">답변은 원문이 아닌 해시로 저장되며, 비밀번호를 잊었을 때 사용합니다.</p>
+          <button class="btn primary" @click="saveRecoveryQuestion">{{ t('core.ui.saveQuestion') }}</button>
+          <p class="hint">{{ t('core.ui.recoveryStorage') }}</p>
           <p v-if="recoveryMessage" class="hint">{{ recoveryMessage }}</p>
         </div>
       </section>
 
-      <p v-if="saved" class="saved">✓ 저장됨 (모든 설정은 계정에 저장돼요)</p>
+      <p v-if="saved" class="saved">{{ t('core.ui.saved') }}</p>
     </div>
   </div>
 </template>
 
 <script setup>
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n({ useScope: 'global' })
 import { computed, onMounted, reactive, ref } from 'vue'
 import api from '@/services/api'
 import { useSettingsStore } from '@/stores/settingsStore'
 import { useUserStore } from '@/stores/userStore'
 import { RECOVERY_QUESTIONS } from '@/constants/recoveryQuestions'
+import { translateServerMessage } from '@/i18n'
+import LanguageSwitcher from '@/components/LanguageSwitcher.vue'
+
+function recoveryQuestionLabel(question) {
+  const index = RECOVERY_QUESTIONS.indexOf(question)
+  return index < 0 ? question : t(`core.recovery.${index}`)
+}
 
 const settingsStore = useSettingsStore()
 const userStore = useUserStore()
@@ -170,10 +184,10 @@ async function saveProfile() {
       bio: profileForm.bio,
       mainGame: profileForm.mainGame,
     })
-    profileMsg.value = res.data.message
+    profileMsg.value = translateServerMessage(res.data.message, t('core.profileSaved'))
     setTimeout(() => { profileMsg.value = '' }, 2000)
   } catch (e) {
-    profileMsg.value = e.response?.data?.message ?? '저장 실패'
+    profileMsg.value = translateServerMessage(e.response?.data?.message, t('core.ui.saveFailed'))
   }
 }
 
@@ -198,7 +212,7 @@ async function set(key, value) {
 async function changePassword() {
   pwMessage.value = ''
   if (pw.value.next !== pw.value.confirm) {
-    pwMessage.value = '새 비밀번호가 일치하지 않습니다.'
+    pwMessage.value = t('core.ui.newMismatch')
     return
   }
   try {
@@ -206,17 +220,17 @@ async function changePassword() {
       currentPassword: pw.value.current,
       newPassword: pw.value.next,
     })
-    pwMessage.value = res.data.message
+    pwMessage.value = translateServerMessage(res.data.message, t('core.passwordSaved'))
     pw.value = { current: '', next: '', confirm: '' }
   } catch (e) {
-    pwMessage.value = e.response?.data?.message ?? '변경에 실패했습니다.'
+    pwMessage.value = translateServerMessage(e.response?.data?.message, t('core.ui.changeFailed'))
   }
 }
 
 async function saveRecoveryQuestion() {
   recoveryMessage.value = ''
   if (!recoveryForm.currentPassword || recoveryForm.answer.trim().length < 2) {
-    recoveryMessage.value = '현재 비밀번호와 2자 이상의 답변을 입력해주세요.'
+    recoveryMessage.value = t('core.ui.recoveryValidation')
     return
   }
   try {
@@ -225,12 +239,12 @@ async function saveRecoveryQuestion() {
       recoveryQuestion: recoveryForm.question,
       recoveryAnswer: recoveryForm.answer,
     })
-    recoveryMessage.value = res.data.message
+    recoveryMessage.value = translateServerMessage(res.data.message, t('core.questionSaved'))
     recoveryStatus.value = { configured: true, question: recoveryForm.question }
     recoveryForm.currentPassword = ''
     recoveryForm.answer = ''
   } catch (e) {
-    recoveryMessage.value = e.response?.data?.message ?? '질문 저장에 실패했습니다.'
+    recoveryMessage.value = translateServerMessage(e.response?.data?.message, t('core.ui.questionFailed'))
   }
 }
 </script>

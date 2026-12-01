@@ -18,18 +18,22 @@
       <input
         ref="inputRef"
         v-model="inputText"
-        placeholder="메시지 입력 (Enter)"
+        :placeholder="t('world.typeAMessageEnter')"
         maxlength="100"
         autocomplete="off"
         @keydown.stop="onKeydown"
         @focus="onFocus"
       />
-      <button type="submit" @pointerdown.prevent>전송</button>
+      <button type="submit" @pointerdown.prevent>{{ t('world.send') }}</button>
     </form>
   </div>
 </template>
 
 <script setup>
+import { useI18n } from 'vue-i18n'
+import { translateServerMessage, localeTag } from '@/i18n'
+const { t } = useI18n({ useScope: 'global' })
+
 import { ref, nextTick, onMounted, onUnmounted } from 'vue'
 
 const emit = defineEmits(['send'])
